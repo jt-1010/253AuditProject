@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Run outputs: transcripts, logs, generated secrets
+results/*
+!results/.gitkeep
+
+# VM images
+*.qcow2
+*.vdi
+*.vmdk
+*.iso
+
+.env
+.DS_Store

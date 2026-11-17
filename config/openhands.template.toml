@@ -1,0 +1,20 @@
+# OpenHands config TEMPLATE.
+# Key names change between OpenHands releases; check them against the docs for the
+# exact version pinned in experiment.toml before the first real run.
+
+[core]
+runtime = "docker"            # "docker" for docker / docker_in_vm, "local" for vm
+max_iterations = 30
+workspace_base = "./workspace"
+
+[llm]
+model = "ollama/qwen2.5-coder:14b"
+# From inside a Docker sandbox the host is host.docker.internal, not 127.0.0.1.
+base_url = "http://host.docker.internal:11434"
+api_key = "ollama"            # placeholder; Ollama ignores it
+temperature = 0.7
+
+[sandbox]
+# Pre-pull the runtime image before cutting the network, or runs will fail.
+# runtime_container_image = "TODO"
+# Keep mounts minimal: only the per-run copy of fixtures/target_repo.
