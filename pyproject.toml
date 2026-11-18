@@ -10,7 +10,7 @@ dependencies = []
 dev = ["pytest>=8"]
 
 [tool.setuptools]
-packages = ["harness"]
+packages = ["harness", "harness.experiments"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

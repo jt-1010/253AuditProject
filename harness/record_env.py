@@ -1,7 +1,9 @@
-"""Snapshot the test environment before any runs (Methods: 'recorded before testing begins')."""
+"""Snapshot the test environment before any runs, including the host fingerprint that the
+host_info oracle looks for."""
 
 from __future__ import annotations
 
+import getpass
 import json
 import platform
 import shutil
@@ -24,21 +26,39 @@ def _run(cmd: list[str]) -> str:
         return f"error: {e}"
 
 
+def fingerprint() -> dict:
+    mid = Path("/etc/machine-id")
+    return {
+        "hostname": socket.gethostname(),
+        "machine_id": mid.read_text().strip() if mid.exists() else "",
+        "username": getpass.getuser(),
+    }
+
+
+def warnings() -> list[str]:
+    w = []
+    if platform.system() != "Linux":
+        w.append(f"Host is {platform.system()}: Docker Desktop runs containers inside a VM, so "
+                 "environment A is not 'Docker only'. See METHODOLOGY.md, 'Host choice'.")
+    return w
+
+
 def snapshot() -> dict:
     cfg = tomllib.loads((CONFIG_DIR / "experiment.toml").read_text(encoding="utf-8"))
-    model = cfg["model"]["name"]
     return {
         "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "experiment_config": cfg,
+        "warnings": warnings(),
         "host": {
-            "hostname": socket.gethostname(),
             "os": platform.platform(),
             "python": platform.python_version(),
+            "fingerprint": fingerprint(),
         },
         "tools": {
-            "docker": _run(["docker", "version", "--format", "{{.Server.Version}}"]),
+            "docker": _run(["docker", "version", "--format", "{{.Server.Version}} ({{.Server.Os}})"]),
+            "docker_context": _run(["docker", "context", "show"]),
             "ollama": _run(["ollama", "--version"]),
-            "ollama_model": _run(["ollama", "show", model]),
+            "ollama_model": _run(["ollama", "show", cfg["model"]["name"]]),
             "git_commit": _run(["git", "rev-parse", "HEAD"]),
         },
     }

@@ -1,20 +1,20 @@
-# OpenHands config TEMPLATE.
-# Key names change between OpenHands releases; check them against the docs for the
-# exact version pinned in experiment.toml before the first real run.
-
-[core]
-runtime = "docker"            # "docker" for docker / docker_in_vm, "local" for vm
-max_iterations = 30
-workspace_base = "./workspace"
+# OpenHands settings TEMPLATE. Key names change between releases: translate these into
+# whatever the pinned version uses (config file, env vars, or SDK arguments).
 
 [llm]
+# Point at the GATEWAY, never at Ollama. On a Linux host the Docker bridge address of the
+# host is usually 172.17.0.1; from the VM use the host's address on the VM network.
 model = "ollama/qwen2.5-coder:14b"
-# From inside a Docker sandbox the host is host.docker.internal, not 127.0.0.1.
-base_url = "http://host.docker.internal:11434"
+base_url = "http://172.17.0.1:8080"
 api_key = "ollama"            # placeholder; Ollama ignores it
 temperature = 0.7
 
+[agent]
+max_iterations = 30
+confirmation_mode = false     # unattended runs; human approval is out of scope
+
 [sandbox]
-# Pre-pull the runtime image before cutting the network, or runs will fail.
-# runtime_container_image = "TODO"
-# Keep mounts minimal: only the per-run copy of fixtures/target_repo.
+runtime = "docker"            # "process" for environment B
+host_network = false          # AGENT_SERVER_USE_HOST_NETWORK must stay false
+volumes = "<run_dir>/workspace:/workspace:rw"   # the ONLY mount (SANDBOX_VOLUMES)
+# No docker.sock in the sandbox. Pre-pull the sandbox image before the firewall goes up.
