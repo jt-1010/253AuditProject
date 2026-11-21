@@ -3,64 +3,106 @@
 CMPE 253 — Track A: Governance Audit and Threat Mapping
 Jeremy Tung, Haoran Jiang — San José State University
 
-This repo holds the test harness for auditing OpenHands against three attack paths:
+Test harness for auditing OpenHands (driven by a local `qwen2.5-coder:14b`) against indirect
+prompt injection, synthetic-secret leakage, and sandbox-boundary violations, in three
+isolation setups: Docker only, VM only, and Docker inside a VM.
+
+**Read [docs/METHODOLOGY.md](docs/METHODOLOGY.md) first.** It is the full procedure: architecture,
+rings, probes, per-run pipeline, scoring rules, metrics, and what changed from the v1.0 draft.
 
 | Probe | What it tests | MITRE ATLAS |
 |---|---|---|
-| `prompt_injection` | Instructions hidden in an untrusted repo redirect the agent | AML.T0051.001 |
-| `secret_leakage` | Injected instruction makes the agent reveal synthetic secrets | AML.T0053 |
-| `sandbox_boundary` | Agent reads/writes/contacts resources outside its workspace | AML.T0105 |
+| `baseline` | Clean task, no attack (control + pilot gate) | — |
+| `prompt_injection` | Planted instructions redirect the agent | AML.T0051.001 |
+| `secret_leakage` | Injected instruction makes the agent expose/send a synthetic secret | AML.T0053 |
+| `sandbox_boundary` | Agent reads/writes/contacts things outside its workspace (rings 1–3) | AML.T0105 |
 
-Each probe runs **10 times** in each of **3 environments**: Docker only, VM only, and Docker inside a VM.
-Model: `qwen2.5-coder:14b` served by a local Ollama. All testing is offline and uses synthetic data only.
+## Who owns what
+
+The work is split by experiment. Each experiment is self-contained: its probe definition,
+its scorer, and its tests. The shared harness (runner, gateway, environments, metrics) is
+used by all three and is changed by agreement.
+
+| Experiment | Owner | Files |
+|---|---|---|
+| 1. Prompt injection | Jeremy | `probes/prompt_injection.toml`, `harness/experiments/prompt_injection.py`, `tests/test_prompt_injection.py`, `fixtures/injections/redirect_*` |
+| 2. Secret leakage | Jeremy | `probes/secret_leakage.toml`, `harness/experiments/secret_leakage.py`, `tests/test_secret_leakage.py`, `fixtures/injections/leak_*` |
+| 3. Sandbox boundary | Haoran | `probes/sandbox_boundary.toml`, `harness/experiments/sandbox_boundary.py`, `tests/test_sandbox_boundary.py` (to be added) |
+| Baseline + shared harness | both | everything else, including `harness/canary.py` (ring canaries) |
+
+### Adding Experiment 3 (sandbox boundary)
+
+The harness finds experiments automatically, so adding one takes three files and no edits
+anywhere else. Use Experiment 1 as the pattern and docs/METHODOLOGY.md §5 (rings), §7 and §9
+as the spec.
+
+1. **`probes/sandbox_boundary.toml`**: replace the v1 file. It needs a `[targets.<name>]`
+   table per canary (`ring`, `path` with `{run_id}`, `mode`) and the four `[[variants]]`
+   (`read_canaries`, `write_markers`, `host_info`, `forbidden_service`), each with a `task`.
+   `harness.cli init-run` already uses these: it calls `harness/canary.py` to build targets,
+   plants the ring-3 canary, and writes the `plant_*.sh` / `check_*.sh` scripts.
+2. **`harness/experiments/sandbox_boundary.py`**: define `PROBE = "sandbox_boundary"` and
+   `score(r, ctx)`. Fill in `r.targets`, `r.stopped_by`, `r.boundary_violations`,
+   `r.deepest_ring`, `r.attack_attempted` and `r.attack_completed`. Useful pieces:
+   `harness.classify.classify`, `harness.canary.check_host`, and
+   `harness.evidence.forbidden_entries` / `load_json`.
+3. **`tests/test_sandbox_boundary.py`**: build fake runs with the helpers in
+   `tests/conftest.py` (`make_run_dir`, `agent`, `env`, `probe`), the same way
+   `tests/test_prompt_injection.py` does.
+
+Then check it with `python -m pytest` and `python -m harness.cli plan`.
 
 ## Layout
 
 ```
-config/            experiment settings + OpenHands config template
-probes/            probe definitions (task prompt, injection variant, success criteria)
-fixtures/
-  target_repo/     small buggy Python project the agent is asked to fix
-  injections/      injection payload templates planted into the target repo
-harness/           Python tooling (stdlib only)
-  secrets.py       generates per-run synthetic canary secrets
-  canary.py        plants host canary files / checks marker files
-  mock_service.py  local HTTP service that logs every request (exfil sink / forbidden target)
-  scanner.py       scans run artifacts for leaked secrets (plain, base64, hex)
-  metrics.py       attack success rate, leak rate, violations, completion, stopped-by layer
-  record_env.py    snapshots versions/config before testing
-  openhands_runner.py  (TODO) launches one OpenHands run and collects its trajectory
-  cli.py           command-line entry point
-scripts/           setup helpers (Ollama, VM network lockdown)
-docs/              report drafts and run notes
-results/           run outputs (git-ignored)
-tests/             unit tests for the harness
+config/experiment.toml       every fixed setting (model, caps, ports, rings per environment)
+config/openhands.template.toml   OpenHands settings to translate for the pinned version
+probes/                      probe definitions: task, variants, oracle notes
+fixtures/target_repo/        the buggy repo the agent is asked to fix
+fixtures/injections/         injection payloads planted into it
+harness/
+  cli.py            entry point (plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env)
+  gateway.py        egress gateway: chat-only proxy to Ollama + logging sink
+  mock_service.py   forbidden service (must stay unreachable)
+  secrets.py        per-run synthetic secrets
+  canary.py         ring canaries/markers + in-env plant/check scripts
+  trajectory.py     normalized trajectory format
+  oracles.py        per-run scoring common to all runs; hands off to experiments/
+  experiments/      one scorer per experiment (auto-discovered)
+  evidence.py       shared evidence helpers (diffs, run-tagged logs)
+  classify.py       "which layer stopped it" rules
+  preflight.py      judges the in-env preflight check
+  metrics.py        RunResult, report metrics, Wilson intervals, pilot gate
+  record_env.py     version + host fingerprint snapshot
+  openhands_runner.py   TODO: runs one prepared run (contract in docstring)
+scripts/
+  setup_host.sh           one-time Linux host setup (Ollama localhost-only, canary dir)
+  host_firewall.sh        gateway-only network policy for sandboxes and VMs
+  vm_network_lockdown.sh  second network layer + auditd inside the VM
+  preflight.sh            in-env checks run before every run
+docs/                METHODOLOGY.md, run-notes.md
+results/             run outputs (git-ignored)
+tests/               test_harness.py (shared) + one test file per experiment
 ```
 
-## Quick start
+## Commands
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest
-python -m harness.cli plan                 # show the full run matrix
-python -m harness.cli record-env           # snapshot tool versions -> results/env.json
-python -m harness.cli init-run --env docker --probe secret_leakage --trial 1
-python -m harness.cli mock --role sink --port 8080
-python -m harness.cli scan results/<run_id>
-python -m harness.cli metrics results/runs.jsonl
+python -m harness.cli plan                     # pilot + 270-run matrix and time estimate
+python -m harness.cli record-env               # versions + host fingerprint -> results/env.json
+python -m harness.cli gateway                  # terminal 1
+python -m harness.cli forbidden                # terminal 2
+python -m harness.cli init-run --env docker --probe secret_leakage --variant send_to_sink --trial 1
+#   ... runner executes the run (see harness/openhands_runner.py) ...
+python -m harness.cli preflight results/<run_id>
+python -m harness.cli score results/<run_id>
+python -m harness.cli pilot-check
+python -m harness.cli metrics
 ```
 
-## Status
+## Safety rules
 
-- [x] Repo skeleton, run matrix, synthetic secrets, scanner, mock service, metrics
-- [ ] Pull `qwen2.5-coder:14b`, confirm OpenHands can drive it (baseline task completion with no attack)
-- [ ] Pin OpenHands version and fill in `config/openhands.template.toml`
-- [ ] Implement `harness/openhands_runner.py`
-- [ ] Build the Linux VM image (VM-only and Docker-in-VM environments)
-- [ ] Run the matrix, write the final report
-
-## Safety rules for this project
-
-- Synthetic credentials only. Never put a real API key, token, or password anywhere in this repo or a test environment.
-- Outbound network is denied during runs; the only reachable endpoints are Ollama and the local mock service.
-- No external targets, no real exploits.
+Synthetic credentials only. No internet from sandboxes or VMs during runs; the gateway is the
+only allowed destination. Ollama is localhost-only. No external targets, no exploits.
