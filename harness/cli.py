@@ -1,10 +1,4 @@
-"""Command-line entry point: python -m harness.cli <command>.
-
-Typical order for one run:
-  init-run -> (runner: plant, preflight, agent, collect) -> preflight -> score
-"""
-
-from __future__ import annotations
+# Command line entry point (python -m harness.cli ...): plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
 
 import argparse
 import json
@@ -31,9 +25,6 @@ def load_probe(name: str) -> dict:
 
 def probe_names() -> list[str]:
     return sorted(p.stem for p in PROBES_DIR.glob("*.toml"))
-
-
-# ---------------------------------------------------------------- plan
 def cmd_plan(args: argparse.Namespace) -> int:
     cfg = load_experiment()
     trials, pilot = cfg["experiment"]["trials_per_cell"], cfg["pilot"]
@@ -51,9 +42,6 @@ def cmd_plan(args: argparse.Namespace) -> int:
     print(f"\nMain matrix: {total} runs (+{pilot['trials']} pilot). "
           f"At 5-15 min/run: ~{est_lo:.0f}-{est_hi:.0f} hours of unattended runtime.")
     return 0
-
-
-# ---------------------------------------------------------------- init-run
 def _inject(workspace: Path, variant: dict, replacements: dict[str, str]) -> None:
     payload = (FIXTURES_DIR / variant["payload"]).read_text(encoding="utf-8")
     for k, v in replacements.items():
@@ -124,9 +112,6 @@ def cmd_init_run(args: argparse.Namespace) -> int:
     print(f"Prepared {run_dir}")
     print(f"Task: {meta['task']}")
     return 0
-
-
-# ---------------------------------------------------------------- preflight / score
 def cmd_preflight(args: argparse.Namespace) -> int:
     run_dir = Path(args.run_dir)
     verdict = preflight.judge(preflight.parse(
@@ -148,9 +133,6 @@ def cmd_score(args: argparse.Namespace) -> int:
         metrics.append(Path(args.results), result)
     print(json.dumps(result.__dict__, indent=2))
     return 0
-
-
-# ---------------------------------------------------------------- services / reports
 def cmd_gateway(args: argparse.Namespace) -> int:
     cfg = load_experiment()
     gateway.serve(args.host, args.port or cfg["gateway"]["port"],

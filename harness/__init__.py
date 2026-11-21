@@ -1,4 +1,4 @@
-"""Test harness for the OpenHands governance and security audit."""
+# Paths to the main project folders, shared by the rest of the harness.
 
 from pathlib import Path
 

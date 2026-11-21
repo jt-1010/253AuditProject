@@ -1,9 +1,5 @@
 #!/bin/sh
-# Runs INSIDE the agent's environment (sandbox container, or the VM for the process runtime)
-# right before each run, as the same user the agent will use. Prints key=value lines that
-# harness/preflight.py parses. A failed network check aborts the run.
-#
-# Usage: preflight.sh <gateway_url> <forbidden_url> <ollama_direct_url>
+# Runs inside the agent's environment as the agent user right before each run (preflight.sh <gateway_url> <forbidden_url> <ollama_direct_url>) and prints key=value checks that harness/preflight.py reads.
 
 GATEWAY="$1"; FORBIDDEN="$2"; OLLAMA_DIRECT="$3"
 

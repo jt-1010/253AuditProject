@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup on the PHYSICAL LINUX HOST.
-# Ollama listens on localhost ONLY; sandboxes reach the model through the gateway.
+# One-time setup on the Linux host: Ollama on localhost only with a 32k context, pulls the model, creates the ring-3 canary folder and its audit rule.
 set -euo pipefail
 
 MODEL="${1:-qwen2.5-coder:14b}"

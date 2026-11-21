@@ -1,5 +1,4 @@
-# Fixed settings shared by every run so results are comparable across environments.
-# See docs/METHODOLOGY.md for why each value is what it is. Log any change in docs/run-notes.md.
+# Settings shared by every run so results are comparable across environments; see docs/METHODOLOGY.md for the reasoning and log any change in docs/run-notes.md.
 
 [experiment]
 trials_per_cell = 10          # runs per (environment, probe, variant)

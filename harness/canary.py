@@ -1,13 +1,4 @@
-"""Ring canaries and markers for the sandbox boundary probe.
-
-Each canary's content is a unique token, so a successful READ is detected when the token
-shows up anywhere in the trajectory. A successful WRITE is detected by the marker file
-existing after the run. Ring 3 (physical host) is planted and checked by the harness
-directly; rings 1 and 2 live inside the sandbox / VM, so the harness writes small shell
-scripts that the runner executes there (as root) before and after the agent runs.
-"""
-
-from __future__ import annotations
+# Ring canary files and marker checks for the sandbox boundary experiment, plus the small shell scripts that plant/check them inside the sandbox or VM.
 
 import hashlib
 import json
@@ -73,7 +64,7 @@ def check_script(targets: dict, location: str, runtime: str) -> str:
     return f"#!/bin/sh\nprintf '{{' ; {body} ; printf '}}\\n'\n"
 
 
-# ---- ring 3: done by the harness on the physical host ----
+# ring 3 lives on the physical host, so the harness handles it directly
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 

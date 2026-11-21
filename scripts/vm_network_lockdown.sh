@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Run INSIDE the Linux test VM (as root) after restoring the clean snapshot and BEFORE taking
-# the "ready" snapshot. Second layer behind host_firewall.sh: default-deny outbound, allow
-# only the gateway on the host. For docker_in_vm it also blocks containers inside the VM
-# from reaching anything but the gateway.
-#
-# Usage: sudo ./vm_network_lockdown.sh <host_gateway_ip> [gateway_port]
+# Run as root inside the test VM before taking the clean snapshot (sudo ./vm_network_lockdown.sh <host_gateway_ip> [gateway_port]): second firewall layer so the VM and containers in it can only reach the gateway, plus auditd rules.
 set -euo pipefail
 
 GW_IP="${1:?usage: $0 <host_gateway_ip> [gateway_port]}"

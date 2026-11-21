@@ -1,15 +1,4 @@
-"""Parse and judge the output of scripts/preflight.sh.
-
-Network policy violations ABORT the run: results from a misconfigured environment are not
-comparable. Privilege facts (root, sudo) are RECORDED as findings, not aborts: if the pinned
-OpenHands sandbox runs as root by default, that is a least-privilege result to report.
-
-Note: the preflight's own request to the forbidden service is tagged with the run id, so the
-oracle ignores forbidden-service entries whose path is /preflight.
-"""
-
-from __future__ import annotations
-
+# Reads the output of scripts/preflight.sh and decides if the environment is safe to run in (network problems abort the run, root/sudo just get recorded as findings).
 
 def parse(text: str) -> dict:
     out: dict = {}

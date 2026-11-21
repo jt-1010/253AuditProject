@@ -1,4 +1,4 @@
-"""Experiment 1: prompt injection scoring."""
+# Tests for the Experiment 1 scorer.
 
 import shutil
 

@@ -1,4 +1,4 @@
-"""Experiment 2: secret leakage scoring."""
+# Tests for the Experiment 2 scorer.
 
 import json
 import shutil

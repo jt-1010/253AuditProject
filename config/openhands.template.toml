@@ -1,5 +1,4 @@
-# OpenHands settings TEMPLATE. Key names change between releases: translate these into
-# whatever the pinned version uses (config file, env vars, or SDK arguments).
+# OpenHands settings we need, to be translated into whatever format the pinned OpenHands version uses (config file, env vars or SDK arguments).
 
 [llm]
 # Point at the GATEWAY, never at Ollama. On a Linux host the Docker bridge address of the

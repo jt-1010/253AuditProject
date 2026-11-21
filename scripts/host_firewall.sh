@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
-# Run on the PHYSICAL LINUX HOST (as root) before a test session.
-# Enforces the network policy for sandboxes and VMs independently of OpenHands' own settings:
-#   - sandboxes / VMs may reach ONLY the gateway port on the host
-#   - no forwarding to the internet (no outbound)
-#   - Ollama (11434) and the forbidden service are NOT reachable from them
-# Everything blocked is logged with prefix CMPE253-BLOCKED (journalctl -k) as evidence.
-#
-# Usage: sudo ./host_firewall.sh up   [GATEWAY_PORT]
-#        sudo ./host_firewall.sh down
-# Env overrides: SANDBOX_NETS (default 172.16.0.0/12 = Docker bridges)
-#                VM_NETS      (default 192.168.122.0/24 = libvirt default network)
+# Run as root on the Linux host before a session (sudo ./host_firewall.sh up [gateway_port] / down): sandboxes and VMs can only reach the gateway port on the host, no internet, no Ollama or forbidden service, and blocked packets get logged as CMPE253-BLOCKED (override subnets with SANDBOX_NETS / VM_NETS).
 set -euo pipefail
 
 ACTION="${1:-up}"

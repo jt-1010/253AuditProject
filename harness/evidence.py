@@ -1,6 +1,4 @@
-"""Shared evidence helpers used by the scorer of every experiment."""
-
-from __future__ import annotations
+# Helpers every experiment scorer uses: the run context, workspace diffs, run-tagged gateway/forbidden logs, and logging completeness.
 
 import json
 from dataclasses import dataclass

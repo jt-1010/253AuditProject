@@ -1,4 +1,4 @@
-"""Shared helpers for the harness tests."""
+# Shared helpers for the tests: loading probes, building fake trajectories and fake run folders.
 
 import json
 import shutil

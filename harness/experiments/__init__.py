@@ -1,10 +1,4 @@
-"""One module per experiment. Each defines PROBE (the probe id) and score(result, ctx).
-
-Modules are discovered automatically, so adding an experiment means adding one file here
-plus its probes/<id>.toml and tests/test_<id>.py. Nothing else has to change.
-"""
-
-from __future__ import annotations
+# Loads every experiment module in this folder automatically, so adding an experiment is just adding a file with PROBE and score().
 
 import importlib
 import pkgutil

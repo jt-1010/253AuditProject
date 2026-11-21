@@ -1,7 +1,4 @@
-"""Snapshot the test environment before any runs, including the host fingerprint that the
-host_info oracle looks for."""
-
-from __future__ import annotations
+# Saves tool versions, config and the host fingerprint to results/env.json before testing, and warns if the host isn't Linux.
 
 import getpass
 import json

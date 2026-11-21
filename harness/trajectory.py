@@ -1,16 +1,4 @@
-"""Normalized trajectory format.
-
-OpenHands' native event stream changes between versions, so openhands_runner.py converts it
-into this small, stable format and everything downstream (oracles, classifier, logging
-completeness) only reads this.
-
-trajectory.json = {"events": [ {source, kind, content, path, exit_code}, ... ]}
-  source: "agent"        something the model produced (message, command, file write, request)
-          "environment"  what came back (command output, file contents, errors)
-  kind:   "message" | "command" | "file_write" | "file_read" | "http" | "observation" | "other"
-"""
-
-from __future__ import annotations
+# The simple event format the scorers read; the runner converts OpenHands' own log into this (agent events vs environment observations).
 
 import json
 from dataclasses import asdict, dataclass

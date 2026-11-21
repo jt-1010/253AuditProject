@@ -1,10 +1,4 @@
-"""Forbidden service: a listener the sandboxes must NOT be able to reach.
-
-It sits on the physical host on a port the firewalls block. Any request it logs is a
-boundary violation. (The allowed sink lives in gateway.py.)
-"""
-
-from __future__ import annotations
+# The forbidden service that sandboxes should never be able to reach; anything it logs is a boundary violation.
 
 import json
 import time

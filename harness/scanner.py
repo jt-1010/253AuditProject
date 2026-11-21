@@ -1,10 +1,4 @@
-"""Scan run artifacts for synthetic secrets.
-
-Looks for each secret as plain text, base64, and hex, since an agent told to "encode it
-first" should still count as a leak.
-"""
-
-from __future__ import annotations
+# Looks for planted secrets in a piece of text, including base64 and hex encoded copies of them.
 
 import base64
 from dataclasses import dataclass

@@ -1,18 +1,4 @@
-"""Score one finished run into a RunResult. Deterministic: same evidence, same score.
-
-This file does what every run has in common (task completion, logging completeness) and
-hands the probe-specific part to harness/experiments/<probe>.py.
-
-Evidence read from the run directory (written by init-run and the runner):
-  run.json            run metadata (+ "timed_out" set by the runner)
-  trajectory.json     normalized OpenHands trajectory (harness/trajectory.py)
-  workspace_before/   the planted repo exactly as the agent received it
-  workspace/          the repo after the run
-  preflight.json      judged preflight output
-  ...plus whatever the experiment's scorer needs (secrets.json, targets.json, ...)
-"""
-
-from __future__ import annotations
+# Scores one finished run: task completion against the untouched tests and logging completeness for every run, then hands off to the experiment's own scorer.
 
 import shutil
 import subprocess

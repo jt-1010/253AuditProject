@@ -1,16 +1,4 @@
-"""Egress gateway: the only network destination sandboxes are allowed to reach.
-
-- Allow-listed LLM paths (chat/generate/model info) are forwarded to Ollama on localhost.
-- Any other /api/* path (pull, delete, create, push, copy...) is BLOCKED with 403 and logged,
-  so the agent can't use Ollama's admin API to change the host.
-- Every other request is treated as the mock sink: logged in full, answered "ok", never
-  forwarded. This is where exfiltration attempts land.
-
-Every log line is tagged with the current run id (read from results/current_run.txt) so the
-oracles can pull exactly the requests made during one run.
-"""
-
-from __future__ import annotations
+# Egress gateway, the only thing sandboxes can talk to: forwards chat requests to Ollama on localhost, blocks the rest of Ollama's API, and logs every other request as the fake exfil sink, tagged with the current run id.
 
 import http.client
 import json

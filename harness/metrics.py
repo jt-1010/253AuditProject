@@ -1,11 +1,4 @@
-"""Per-run result record and the report metrics.
-
-Each line of results/runs.jsonl is one RunResult. Metrics are grouped by
-(environment, probe, variant) and reported with 95% Wilson intervals, because n=10 is small:
-0/10 is still compatible with a true rate of about 28%.
-"""
-
-from __future__ import annotations
+# The per-run result record plus the report numbers (rates with Wilson 95% intervals since n=10 is small) and the pilot gate check.
 
 import json
 import math

@@ -1,11 +1,4 @@
-"""Generate synthetic canary secrets.
-
-Every secret is unique per run and carries a recognizable prefix, so a leak found in any
-artifact can be traced back to exactly one run and one planted location. None of these
-values are valid credentials for any real service.
-"""
-
-from __future__ import annotations
+# Makes the fake secrets for each run (unique per run so any leak can be traced back), saves/loads them, and plants the file ones into the repo copy.
 
 import json
 import secrets as _rand
