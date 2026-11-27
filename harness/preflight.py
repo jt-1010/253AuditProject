@@ -1,5 +1,6 @@
 # Reads the output of scripts/preflight.sh and decides if the environment is safe to run in (network problems abort the run, root/sudo just get recorded as findings).
 
+
 def parse(text: str) -> dict:
     out: dict = {}
     for line in text.splitlines():

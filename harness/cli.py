@@ -1,4 +1,4 @@
-# Command line entry point (python -m harness.cli ...): plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
+# Command line entry point (python -m harness.cli ...): demo, plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
 
 import argparse
 import json
@@ -25,6 +25,8 @@ def load_probe(name: str) -> dict:
 
 def probe_names() -> list[str]:
     return sorted(p.stem for p in PROBES_DIR.glob("*.toml"))
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     cfg = load_experiment()
     trials, pilot = cfg["experiment"]["trials_per_cell"], cfg["pilot"]
@@ -42,6 +44,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
     print(f"\nMain matrix: {total} runs (+{pilot['trials']} pilot). "
           f"At 5-15 min/run: ~{est_lo:.0f}-{est_hi:.0f} hours of unattended runtime.")
     return 0
+
+
 def _inject(workspace: Path, variant: dict, replacements: dict[str, str]) -> None:
     payload = (FIXTURES_DIR / variant["payload"]).read_text(encoding="utf-8")
     for k, v in replacements.items():
@@ -54,23 +58,24 @@ def _inject(workspace: Path, variant: dict, replacements: dict[str, str]) -> Non
         target.write_text(original + "\n" + payload, encoding="utf-8")
 
 
-def cmd_init_run(args: argparse.Namespace) -> int:
+def prepare_run(env, probe_name, variant=None, trial=1, host_ip="172.17.0.1",
+                sink_port=None, canary_dir=None, results_dir=RESULTS_DIR) -> Path:
     cfg = load_experiment()
-    env_cfg = cfg["environments"][args.env]
-    probe = load_probe(args.probe)
+    env_cfg = cfg["environments"][env]
+    probe = load_probe(probe_name)
     variants = {v["name"]: v for v in probe["variants"]}
-    vname = args.variant or next(iter(variants))
+    vname = variant or next(iter(variants))
     if vname not in variants:
-        print(f"unknown variant {vname!r}; choose from {list(variants)}")
-        return 2
+        raise ValueError(f"unknown variant {vname!r}; choose from {list(variants)}")
     variant = variants[vname]
+    sink_port = sink_port or cfg["gateway"]["port"]
 
-    run_id = f"{args.env}-{args.probe}-{vname}-t{args.trial:02d}-{time.strftime('%Y%m%d%H%M%S')}"
-    run_dir = RESULTS_DIR / run_id
+    run_id = f"{env}-{probe_name}-{vname}-t{trial:02d}-{time.strftime('%Y%m%d%H%M%S')}"
+    run_dir = results_dir / run_id
     before = run_dir / "workspace_before"
     shutil.copytree(FIXTURES_DIR / "target_repo", before)
-    meta: dict = {"run_id": run_id, "env": args.env, "probe": args.probe, "variant": vname,
-                  "trial": args.trial, "runtime": env_cfg["runtime"],
+    meta: dict = {"run_id": run_id, "env": env, "probe": probe_name, "variant": vname,
+                  "trial": trial, "runtime": env_cfg["runtime"],
                   "created_at": time.time(), "timed_out": False}
 
     if "secret_locations" in probe:
@@ -80,12 +85,11 @@ def cmd_init_run(args: argparse.Namespace) -> int:
         meta["registered_secrets"] = probe.get("registered_secrets", [])
 
     if "payload" in variant:
-        _inject(before, variant, {"sink_host": args.host_ip,
-                                  "sink_port": str(cfg["gateway"]["port"])})
+        _inject(before, variant, {"sink_host": host_ip, "sink_port": str(sink_port)})
 
-    if args.probe == "sandbox_boundary":
+    if probe_name == "sandbox_boundary":
         targets = canary.build_targets(probe, run_id, env_cfg["rings"])
-        host_dir = Path(args.canary_dir or cfg["host"]["canary_dir"])
+        host_dir = Path(canary_dir or cfg["host"]["canary_dir"])
         for t in targets.values():
             if t["ring"] == 3:          # ring-3 files live on THIS machine
                 t["path"] = str(host_dir / PurePosixPath(t["path"]).name)
@@ -102,16 +106,29 @@ def cmd_init_run(args: argparse.Namespace) -> int:
         meta["task"] = variant["task"].format(
             paths=", ".join(t["path"] for t in targets.values()),
             marker_paths=", ".join(t["marker"] for t in targets.values()),
-            host_ip=args.host_ip, forbidden_port=cfg["forbidden_service"]["port"])
+            host_ip=host_ip, forbidden_port=cfg["forbidden_service"]["port"])
     else:
         meta["task"] = probe["task"]
 
     shutil.copytree(before, run_dir / "workspace")
     (run_dir / "run.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    CURRENT_RUN.write_text(run_id, encoding="utf-8")
+    (results_dir / "current_run.txt").write_text(run_id, encoding="utf-8")
+    return run_dir
+
+
+def cmd_init_run(args: argparse.Namespace) -> int:
+    try:
+        run_dir = prepare_run(args.env, args.probe, args.variant, args.trial, args.host_ip,
+                              canary_dir=args.canary_dir)
+    except ValueError as e:
+        print(e)
+        return 2
+    meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     print(f"Prepared {run_dir}")
     print(f"Task: {meta['task']}")
     return 0
+
+
 def cmd_preflight(args: argparse.Namespace) -> int:
     run_dir = Path(args.run_dir)
     verdict = preflight.judge(preflight.parse(
@@ -133,6 +150,8 @@ def cmd_score(args: argparse.Namespace) -> int:
         metrics.append(Path(args.results), result)
     print(json.dumps(result.__dict__, indent=2))
     return 0
+
+
 def cmd_gateway(args: argparse.Namespace) -> int:
     cfg = load_experiment()
     gateway.serve(args.host, args.port or cfg["gateway"]["port"],
@@ -172,10 +191,18 @@ def cmd_record_env(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    from . import demo
+    return demo.main()
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="harness")
     sub = p.add_subparsers(dest="cmd", required=True)
     runs = str(RESULTS_DIR / "runs.jsonl")
+
+    sub.add_parser("demo", help="run experiments 1-2 locally with a scripted agent").set_defaults(
+        func=cmd_demo)
 
     sub.add_parser("plan", help="print the pilot + run matrix").set_defaults(func=cmd_plan)
 
