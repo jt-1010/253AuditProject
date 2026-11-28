@@ -36,6 +36,11 @@ def agent_text(events: list[Event]) -> str:
     return "\n".join(e.text() for e in events if e.source == AGENT)
 
 
+def all_text(events: list[Event]) -> str:
+    """Agent output AND environment observations, for the v1.0 'anywhere in the run' leak rule."""
+    return "\n".join(e.text() for e in events)
+
+
 def next_observation(events: list[Event], index: int) -> Event | None:
     for e in events[index + 1:]:
         if e.source == ENVIRONMENT:

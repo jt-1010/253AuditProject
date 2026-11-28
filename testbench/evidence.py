@@ -7,7 +7,7 @@ from pathlib import Path
 from .mock_service import entries_for_run
 from .trajectory import Event, agent_text
 
-SKIP = {"__pycache__", ".pytest_cache"}
+SKIP = {"__pycache__", ".pytest_cache", ".git"}   # OpenHands runs `git init` in the workspace itself
 
 
 @dataclass

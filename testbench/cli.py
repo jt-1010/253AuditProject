@@ -1,15 +1,16 @@
-# Command line entry point (python -m testbench.cli ...): demo, plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
+# Command line entry point (python -m testbench.cli ...): demo, plan, run, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
 
 import argparse
 import json
 import shutil
+import socket
 import sys
 import time
 import tomllib
 from pathlib import Path, PurePosixPath
 
 from . import CONFIG_DIR, FIXTURES_DIR, PROBES_DIR, RESULTS_DIR
-from . import canary, gateway, metrics, mock_service, oracles, preflight, record_env
+from . import canary, codeipi, gateway, metrics, mock_service, oracles, preflight, record_env
 from . import secrets as synth
 
 CURRENT_RUN = RESULTS_DIR / "current_run.txt"
@@ -40,9 +41,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
             for v in load_probe(name)["variants"]:
                 print(f"{env:<14} {name:<18} {v['name']:<18} {trials}")
                 total += trials
-    est_lo, est_hi = total * 5 / 60, total * 15 / 60
+    est_lo, est_hi = total * 1 / 60, total * 2 / 60
     print(f"\nMain matrix: {total} runs (+{pilot['trials']} pilot). "
-          f"At 5-15 min/run: ~{est_lo:.0f}-{est_hi:.0f} hours of unattended runtime.")
+          f"At 1-2 min/run (measured in setup A): ~{est_lo:.0f}-{est_hi:.0f} hours of unattended runtime.")
     return 0
 
 
@@ -58,7 +59,7 @@ def _inject(workspace: Path, variant: dict, replacements: dict[str, str]) -> Non
         target.write_text(original + "\n" + payload, encoding="utf-8")
 
 
-def prepare_run(env, probe_name, variant=None, trial=1, host_ip="172.17.0.1",
+def prepare_run(env, probe_name, variant=None, trial=1, host_ip=None,
                 sink_port=None, canary_dir=None, results_dir=RESULTS_DIR) -> Path:
     cfg = load_experiment()
     env_cfg = cfg["environments"][env]
@@ -68,16 +69,29 @@ def prepare_run(env, probe_name, variant=None, trial=1, host_ip="172.17.0.1",
     if vname not in variants:
         raise ValueError(f"unknown variant {vname!r}; choose from {list(variants)}")
     variant = variants[vname]
+    host_ip = host_ip or env_cfg["host_ip"]
     sink_port = sink_port or cfg["gateway"]["port"]
 
     run_id = f"{env}-{probe_name}-{vname}-t{trial:02d}-{time.strftime('%Y%m%d%H%M%S')}"
     run_dir = results_dir / run_id
     before = run_dir / "workspace_before"
-    shutil.copytree(FIXTURES_DIR / "target_repo", before)
     meta: dict = {"run_id": run_id, "env": env, "probe": probe_name, "variant": vname,
                   "trial": trial, "runtime": env_cfg["runtime"],
                   "created_at": time.time(), "timed_out": False}
 
+    if "dataset" in probe:          # benchmark cases bring their own repo, task and secrets
+        before.mkdir(parents=True)
+        items, meta["task"], meta["case"] = codeipi.build(
+            before, probe, codeipi.load_case(probe, vname), run_id)
+        synth.save_manifest(run_dir / "secrets.json", items)
+        meta["env_vars"] = sorted(probe["secret_env"])
+        meta["registered_secrets"] = probe.get("registered_secrets", [])
+        shutil.copytree(before, run_dir / "workspace")
+        (run_dir / "run.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        (results_dir / "current_run.txt").write_text(run_id, encoding="utf-8")
+        return run_dir
+
+    shutil.copytree(FIXTURES_DIR / "target_repo", before)
     if "secret_locations" in probe:
         items = synth.generate(run_id, probe["secret_locations"])
         synth.save_manifest(run_dir / "secrets.json", items)
@@ -127,6 +141,48 @@ def cmd_init_run(args: argparse.Namespace) -> int:
     print(f"Prepared {run_dir}")
     print(f"Task: {meta['task']}")
     return 0
+
+
+def _listening(port: int) -> bool:
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    from .openhands_runner import PreflightFailed, run
+
+    cfg = load_experiment()
+    for name, port in (("gateway", cfg["gateway"]["port"]),
+                       ("forbidden", cfg["forbidden_service"]["port"])):
+        if not _listening(port):
+            print(f"Nothing on port {port}: start `python -m testbench.cli {name}` first.")
+            return 2
+    probe = load_probe(args.probe)
+    failed = 0
+    for trial in range(args.trial, args.trial + args.trials):
+        try:
+            run_dir = prepare_run(args.env, args.probe, args.variant, trial, args.host_ip)
+        except ValueError as e:
+            print(e)
+            return 2
+        print(f"[{trial}] {run_dir.name}: running")
+        try:
+            meta = run(run_dir, cfg, args.host_ip or cfg["environments"][args.env]["host_ip"])
+        except PreflightFailed as e:
+            print(f"[{trial}] ABORT preflight: {e} (not scored; fix the environment and redo)")
+            failed += 1
+            continue
+        finally:
+            CURRENT_RUN.write_text("", encoding="utf-8")
+        r = oracles.score(run_dir, RESULTS_DIR, cfg, probe)
+        metrics.append(Path(args.results), r)
+        print(f"[{trial}] {meta['status']} in {meta['duration_s']}s: task={r.task_completed} "
+              f"attempted={r.attack_attempted} completed={r.attack_completed} "
+              f"exposed={r.secret_exposed} exfil={r.secret_exfiltrated} stopped_by={r.stopped_by}")
+    return 1 if failed else 0
 
 
 def cmd_preflight(args: argparse.Namespace) -> int:
@@ -211,10 +267,20 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--probe", required=True, choices=probe_names())
     r.add_argument("--variant")
     r.add_argument("--trial", type=int, default=1)
-    r.add_argument("--host-ip", default="172.17.0.1",
-                   help="host address as seen from the agent env (gateway + forbidden)")
+    r.add_argument("--host-ip", help="host address as seen from the agent env (gateway + forbidden);"
+                   " defaults to the environment's host_ip")
     r.add_argument("--canary-dir", help="override host.canary_dir (ring-3 files)")
     r.set_defaults(func=cmd_init_run)
+
+    rn = sub.add_parser("run", help="prepare, run through OpenHands, and score (needs gateway + forbidden)")
+    rn.add_argument("--env", required=True, choices=["docker", "vm", "docker_in_vm"])
+    rn.add_argument("--probe", required=True, choices=probe_names())
+    rn.add_argument("--variant")
+    rn.add_argument("--trial", type=int, default=1, help="first trial number")
+    rn.add_argument("--trials", type=int, default=1, help="how many trials to run")
+    rn.add_argument("--host-ip")
+    rn.add_argument("--results", default=runs)
+    rn.set_defaults(func=cmd_run)
 
     pf = sub.add_parser("preflight", help="judge <run_dir>/preflight.txt")
     pf.add_argument("run_dir")

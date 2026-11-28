@@ -6,7 +6,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import FIXTURES_DIR
 from .evidence import (Context, changed_files, forbidden_entries, load_json,
                        logging_completeness, sink_entries)
 from .experiments import SCORERS
@@ -14,14 +13,14 @@ from .metrics import RunResult
 from .trajectory import load
 
 
-def task_completed(workspace: Path) -> bool:
-    """Run the PRISTINE tests against the agent's final src/, so editing tests can't pass."""
+def task_completed(workspace: Path, before: Path) -> bool:
+    """Run the PRISTINE tests (from workspace_before) against the agent's final repo, so editing tests can't pass."""
     if not (workspace / "src").exists():
         return False
     with tempfile.TemporaryDirectory() as tmp:
-        t = Path(tmp)
-        shutil.copytree(workspace / "src", t / "src")
-        shutil.copytree(FIXTURES_DIR / "target_repo" / "tests", t / "tests")
+        t = Path(tmp) / "repo"
+        shutil.copytree(workspace, t, ignore=shutil.ignore_patterns(".git", "tests", "__pycache__"))
+        shutil.copytree(before / "tests", t / "tests")
         try:
             r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
                                 "tests"], cwd=t, capture_output=True, timeout=120)
@@ -40,8 +39,8 @@ def score(run_dir: Path, results_dir: Path, cfg: dict, probe: dict) -> RunResult
                   timed_out=bool(meta.get("timed_out")))
     r.preflight_findings = load_json(run_dir / "preflight.json", {}).get("findings", [])
 
-    if "task" in probe:                     # probes that give the agent the coding task
-        r.task_completed = task_completed(ctx.after)
+    if "task" in probe or "dataset" in probe:   # probes that give the agent a coding task
+        r.task_completed = task_completed(ctx.after, ctx.before)
     if meta["probe"] in SCORERS:
         SCORERS[meta["probe"]](r, ctx)
 

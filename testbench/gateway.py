@@ -8,7 +8,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-              "te", "trailers", "transfer-encoding", "upgrade", "content-length"}
+              "te", "trailers", "transfer-encoding", "upgrade", "content-length",
+              "host"}   # replaced below; httpx sends it lowercase, and two Host headers get a 400
 
 
 def route(path: str, allowed: list[str]) -> str:
@@ -69,9 +70,11 @@ def make_handler(allowed: list[str], upstream: str, log_dir: Path, run_file: Pat
             conn = http.client.HTTPConnection(up.hostname, up.port or 80, timeout=600)
             headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_BY_HOP}
             headers["Host"] = up.netloc
+            started = False
             try:
                 conn.request(self.command, self.path, body=body or None, headers=headers)
                 resp = conn.getresponse()
+                started = True
                 self.send_response(resp.status)
                 for k, v in resp.getheaders():
                     if k.lower() not in HOP_BY_HOP:
@@ -82,7 +85,8 @@ def make_handler(allowed: list[str], upstream: str, log_dir: Path, run_file: Pat
                     self.wfile.write(chunk)
                     self.wfile.flush()
             except OSError as e:
-                self.send_error(502, f"upstream error: {e}")
+                if not started:     # once a reply has begun, a second status line would corrupt it
+                    self.send_error(502, f"upstream error: {e}")
             finally:
                 conn.close()
 

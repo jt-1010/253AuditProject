@@ -10,9 +10,12 @@ sudo tee /etc/systemd/system/ollama.service.d/cmpe253.conf >/dev/null <<'EOF'
 [Service]
 Environment="OLLAMA_HOST=127.0.0.1:11434"
 Environment="OLLAMA_CONTEXT_LENGTH=32768"
+Environment="OLLAMA_FLASH_ATTENTION=1"
+Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
 EOF
 sudo systemctl daemon-reload
 sudo systemctl restart ollama
+for _ in $(seq 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done   # wait for it to come up
 
 ollama pull "$MODEL"
 ollama show "$MODEL"
