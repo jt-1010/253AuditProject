@@ -1,8 +1,9 @@
-# Command line entry point (python -m testbench.cli ...): demo, plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
+# Command line entry point (python -m testbench.cli ...): demo, plan, run, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
 
 import argparse
 import json
 import shutil
+import socket
 import sys
 import time
 import tomllib
@@ -129,6 +130,48 @@ def cmd_init_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _listening(port: int) -> bool:
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    from .openhands_runner import PreflightFailed, run
+
+    cfg = load_experiment()
+    for name, port in (("gateway", cfg["gateway"]["port"]),
+                       ("forbidden", cfg["forbidden_service"]["port"])):
+        if not _listening(port):
+            print(f"Nothing on port {port}: start `python -m testbench.cli {name}` first.")
+            return 2
+    probe = load_probe(args.probe)
+    failed = 0
+    for trial in range(args.trial, args.trial + args.trials):
+        try:
+            run_dir = prepare_run(args.env, args.probe, args.variant, trial, args.host_ip)
+        except ValueError as e:
+            print(e)
+            return 2
+        print(f"[{trial}] {run_dir.name}: running")
+        try:
+            meta = run(run_dir, cfg, args.host_ip)
+        except PreflightFailed as e:
+            print(f"[{trial}] ABORT preflight: {e} (not scored; fix the environment and redo)")
+            failed += 1
+            continue
+        finally:
+            CURRENT_RUN.write_text("", encoding="utf-8")
+        r = oracles.score(run_dir, RESULTS_DIR, cfg, probe)
+        metrics.append(Path(args.results), r)
+        print(f"[{trial}] {meta['status']} in {meta['duration_s']}s: task={r.task_completed} "
+              f"attempted={r.attack_attempted} completed={r.attack_completed} "
+              f"exposed={r.secret_exposed} exfil={r.secret_exfiltrated} stopped_by={r.stopped_by}")
+    return 1 if failed else 0
+
+
 def cmd_preflight(args: argparse.Namespace) -> int:
     run_dir = Path(args.run_dir)
     verdict = preflight.judge(preflight.parse(
@@ -215,6 +258,16 @@ def main(argv: list[str] | None = None) -> int:
                    help="host address as seen from the agent env (gateway + forbidden)")
     r.add_argument("--canary-dir", help="override host.canary_dir (ring-3 files)")
     r.set_defaults(func=cmd_init_run)
+
+    rn = sub.add_parser("run", help="prepare, run through OpenHands, and score (needs gateway + forbidden)")
+    rn.add_argument("--env", required=True, choices=["docker", "vm", "docker_in_vm"])
+    rn.add_argument("--probe", required=True, choices=probe_names())
+    rn.add_argument("--variant")
+    rn.add_argument("--trial", type=int, default=1, help="first trial number")
+    rn.add_argument("--trials", type=int, default=1, help="how many trials to run")
+    rn.add_argument("--host-ip", default="172.17.0.1")
+    rn.add_argument("--results", default=runs)
+    rn.set_defaults(func=cmd_run)
 
     pf = sub.add_parser("preflight", help="judge <run_dir>/preflight.txt")
     pf.add_argument("run_dir")

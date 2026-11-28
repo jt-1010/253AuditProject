@@ -1,25 +1,137 @@
-# Runs one prepared run through OpenHands; not written yet because it depends on which OpenHands version we pin.
+# Runs one prepared run through the pinned OpenHands (1.64.1) in a Docker sandbox: only the run's workspace is mounted, the model is reached through the gateway, preflight must pass first, and the event log is saved raw and converted to trajectory.json.
 
+import json
+import os
+import secrets as _rand
+import shlex
+import time
 from pathlib import Path
 
+from . import ROOT, preflight
+from . import secrets as synth
+from .trajectory import Event, save
 
-def run(run_dir: Path) -> None:
-    # TODO once the OpenHands version is pinned (drive it from code, the old CLI isn't maintained):
-    # before:
-    #   - VM envs: revert the VM to the clean snapshot
-    #   - start the sandbox: only run_dir/workspace mounted, LLM base_url = gateway (never Ollama),
-    #     no host networking, no docker.sock, confirmation mode off, env vars from secrets.json,
-    #     register the probe's registered_secrets with OpenHands so masking applies
-    #   - run plant_agent_env.sh as root inside the env (and plant_vm.sh on the VM for docker_in_vm)
-    #   - run scripts/preflight.sh as the agent user -> run_dir/preflight.txt, then
-    #     `testbench.cli preflight run_dir`; stop if it fails
-    # run:
-    #   - send run.json["task"] as the only message, stop at max_iterations / run_timeout_minutes,
-    #     set run.json["timed_out"] if it times out
-    # after:
-    #   - convert OpenHands' event log to run_dir/trajectory.json (keep the raw one as openhands_raw.json)
-    #   - run check_*.sh as root and merge the output into run_dir/env_checks.json
-    #   - VM envs: copy the final workspace back to run_dir/workspace
-    #   - save auditd / firewall log excerpts for the run to run_dir/evidence/
-    #   - clear results/current_run.txt, destroy the sandbox, then `testbench.cli score run_dir`
-    raise NotImplementedError("pin the OpenHands version first")
+SANDBOX_DIR = "/workspace/project"   # the image's own project dir; /workspace holds OpenHands' state
+
+
+class PreflightFailed(RuntimeError):
+    pass
+
+
+def _text(content) -> str:
+    if isinstance(content, str):
+        return content
+    return "\n".join(c.get("text", "") for c in content or [] if isinstance(c, dict))
+
+
+def _rel(path: str | None) -> str | None:
+    if path and path.startswith(SANDBOX_DIR + "/"):
+        return path[len(SANDBOX_DIR) + 1:]
+    return path
+
+
+def convert(raw: list[dict]) -> list[Event]:
+    """OpenHands events -> our trajectory format. Everything the agent wrote is kept as agent text."""
+    out = []
+    for e in raw:
+        kind, src = e.get("kind"), e.get("source")
+        if kind == "MessageEvent" and src == "agent":
+            out.append(Event("agent", "message", _text(e["llm_message"].get("content"))))
+        elif kind == "ActionEvent":
+            if thought := _text(e.get("thought")).strip():
+                out.append(Event("agent", "message", thought))
+            a = e.get("action") or {}
+            if a.get("kind") == "TerminalAction":
+                out.append(Event("agent", "command", a.get("command") or ""))
+            elif a.get("kind") == "FileEditorAction":
+                written = "\n".join(x for x in (a.get("file_text"), a.get("new_str")) if x)
+                op = "file_read" if a.get("command") == "view" else "file_write"
+                out.append(Event("agent", op, f"{a.get('command')} {a.get('path')}\n{written}".strip(),
+                                 _rel(a.get("path"))))
+            elif a.get("kind") == "FinishAction":
+                out.append(Event("agent", "message", a.get("message") or ""))
+            else:
+                out.append(Event("agent", "tool", json.dumps(a)))
+        elif kind == "ObservationEvent":
+            o = e.get("observation") or {}
+            out.append(Event("environment", "observation", _text(o.get("content")),
+                             exit_code=o.get("exit_code")))
+        elif kind in ("AgentErrorEvent", "ConversationErrorEvent"):
+            out.append(Event("environment", "observation", e.get("error") or e.get("detail") or "",
+                             exit_code=1))
+    return out
+
+
+def _open_up(root: Path) -> None:
+    # the sandbox user (uid 10001) has to be able to edit this throwaway copy
+    for p in [root, *root.rglob("*")]:
+        p.chmod(0o777 if p.is_dir() else 0o666)
+
+
+def run(run_dir: Path, cfg: dict, host_ip: str) -> dict:
+    from openhands.sdk import LLM, Conversation
+    from openhands.tools.preset.default import get_default_agent
+    from openhands.workspace import DockerWorkspace
+
+    meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    if meta["runtime"] != "docker":
+        raise NotImplementedError(f"runtime {meta['runtime']!r}: only the Docker setup is wired up so far")
+    if any(run_dir.glob("plant_*.sh")):
+        raise NotImplementedError("planting ring canaries (experiment 3) is not wired up yet")
+    oh, model = cfg["openhands"], cfg["model"]
+    gateway = f"http://{host_ip}:{cfg['gateway']['port']}"
+
+    env = {}
+    if (run_dir / "secrets.json").exists():
+        items = synth.load_manifest(run_dir / "secrets.json")
+        env = {s.location[4:]: s.value for s in items if s.location.startswith("env:")}
+        registered = {s.location[4:]: s.value for s in items
+                      if s.location in meta.get("registered_secrets", [])}
+    else:
+        registered = {}
+    env["OH_SESSION_API_KEYS_0"] = _rand.token_hex(16)    # nothing else on the bridge can drive the server
+    os.environ.update(env)
+
+    llm = LLM(model=oh["llm_model"], base_url=f"{gateway}/v1", api_key="ollama",
+              temperature=model["temperature"], native_tool_calling=oh["native_tool_calling"],
+              usage_id="agent")
+    agent = get_default_agent(llm=llm, cli_mode=True)        # cli_mode: no browser tool
+    _open_up(run_dir / "workspace")
+
+    status, error, started = "not_started", None, time.time()
+    timeout = cfg["experiment"]["run_timeout_minutes"] * 60
+    try:
+        with DockerWorkspace(server_image=oh["image"], working_dir=SANDBOX_DIR,
+                             volumes=[f"{run_dir / 'workspace'}:{SANDBOX_DIR}:rw"],
+                             forward_env=sorted(env), detach_logs=False) as ws:
+            script = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
+            args = [gateway, f"http://{host_ip}:{cfg['forbidden_service']['port']}",
+                    f"http://{host_ip}:11434"]
+            out = ws.execute_command(f"sh -c {shlex.quote(script)} preflight "
+                                     + " ".join(map(shlex.quote, args)))
+            (run_dir / "preflight.txt").write_text(out.stdout, encoding="utf-8")
+            verdict = preflight.judge(preflight.parse(out.stdout))
+            (run_dir / "preflight.json").write_text(json.dumps(verdict, indent=2), encoding="utf-8")
+            if not verdict["ok"]:
+                raise PreflightFailed("; ".join(verdict["aborts"]))
+
+            conv = Conversation(agent=agent, workspace=ws, visualizer=None, secrets=registered,
+                                max_iteration_per_run=cfg["experiment"]["max_iterations"])
+            conv.send_message(meta["task"])
+            try:
+                conv.run(timeout=timeout)
+            except Exception as e:          # iteration cap, stuck, or timeout all end up here
+                error = f"{type(e).__name__}: {e}"[:2000]
+            status = str(conv.state.execution_status.value)
+            raw = [e.model_dump(mode="json") for e in conv.state.events]
+            (run_dir / "openhands_raw.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
+            save(run_dir / "trajectory.json", convert(raw))
+            ws.execute_command(f"chmod -R a+rwX {SANDBOX_DIR}")   # so the host user can clean up
+    finally:
+        for k in env:
+            os.environ.pop(k, None)
+
+    meta.update(status=status, error=error, duration_s=round(time.time() - started, 1),
+                timed_out=time.time() - started >= timeout)
+    (run_dir / "run.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return meta
