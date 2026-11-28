@@ -79,12 +79,16 @@ testbench/
   preflight.py      judges the in-env preflight check
   metrics.py        RunResult, report metrics, Wilson intervals, pilot gate
   record_env.py     version + host fingerprint snapshot
-  openhands_runner.py   runs one prepared run through OpenHands (Docker setup so far)
+  openhands_runner.py   runs one prepared run through OpenHands, in any of the three setups
+  vm.py             boots a throwaway VM overlay per run for setups B and C
 scripts/
   setup_wsl.sh            one-time WSL 2 prep (systemd on, C: drive and Windows interop off, KVM check)
   setup_host.sh           one-time Linux host setup (Ollama localhost-only, canary dir)
   host_firewall.sh        gateway-only network policy for sandboxes and VMs
+  build_vm.sh             one-time build of the clean VM image for setups B and C
+  vm_provision.sh         what build_vm.sh installs inside the VM
   vm_network_lockdown.sh  second network layer + auditd inside the VM
+  run_matrix.sh           the experiment 1-2 matrix for one setup, interleaved by trial
   preflight.sh            in-env checks run before every run
 docs/                METHODOLOGY.md, run-notes.md
 results/             run outputs (git-ignored)
@@ -102,6 +106,8 @@ sudo scripts/host_firewall.sh up                # once per session, on the WSL h
 python -m testbench.cli gateway                  # terminal 1
 python -m testbench.cli forbidden                # terminal 2
 python -m testbench.cli run --env docker --probe prompt_injection --variant readme --trials 10
+#   --env vm / docker_in_vm need scripts/build_vm.sh first
+scripts/run_matrix.sh vm                         # a whole setup, one line per run in results/batch_vm.log
 #   prepare + run through OpenHands + score, one line per trial; needs pip install -e ".[openhands]"
 python -m testbench.cli pilot-check
 python -m testbench.cli metrics

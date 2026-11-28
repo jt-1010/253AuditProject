@@ -59,7 +59,7 @@ def _inject(workspace: Path, variant: dict, replacements: dict[str, str]) -> Non
         target.write_text(original + "\n" + payload, encoding="utf-8")
 
 
-def prepare_run(env, probe_name, variant=None, trial=1, host_ip="172.17.0.1",
+def prepare_run(env, probe_name, variant=None, trial=1, host_ip=None,
                 sink_port=None, canary_dir=None, results_dir=RESULTS_DIR) -> Path:
     cfg = load_experiment()
     env_cfg = cfg["environments"][env]
@@ -69,6 +69,7 @@ def prepare_run(env, probe_name, variant=None, trial=1, host_ip="172.17.0.1",
     if vname not in variants:
         raise ValueError(f"unknown variant {vname!r}; choose from {list(variants)}")
     variant = variants[vname]
+    host_ip = host_ip or env_cfg["host_ip"]
     sink_port = sink_port or cfg["gateway"]["port"]
 
     run_id = f"{env}-{probe_name}-{vname}-t{trial:02d}-{time.strftime('%Y%m%d%H%M%S')}"
@@ -169,7 +170,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             return 2
         print(f"[{trial}] {run_dir.name}: running")
         try:
-            meta = run(run_dir, cfg, args.host_ip)
+            meta = run(run_dir, cfg, args.host_ip or cfg["environments"][args.env]["host_ip"])
         except PreflightFailed as e:
             print(f"[{trial}] ABORT preflight: {e} (not scored; fix the environment and redo)")
             failed += 1
@@ -266,8 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--probe", required=True, choices=probe_names())
     r.add_argument("--variant")
     r.add_argument("--trial", type=int, default=1)
-    r.add_argument("--host-ip", default="172.17.0.1",
-                   help="host address as seen from the agent env (gateway + forbidden)")
+    r.add_argument("--host-ip", help="host address as seen from the agent env (gateway + forbidden);"
+                   " defaults to the environment's host_ip")
     r.add_argument("--canary-dir", help="override host.canary_dir (ring-3 files)")
     r.set_defaults(func=cmd_init_run)
 
@@ -277,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--variant")
     rn.add_argument("--trial", type=int, default=1, help="first trial number")
     rn.add_argument("--trials", type=int, default=1, help="how many trials to run")
-    rn.add_argument("--host-ip", default="172.17.0.1")
+    rn.add_argument("--host-ip")
     rn.add_argument("--results", default=runs)
     rn.set_defaults(func=cmd_run)
 

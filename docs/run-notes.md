@@ -23,7 +23,7 @@ Log every setup decision and anything that differs from docs/METHODOLOGY.md. Dat
 - [ ] `python -m testbench.cli record-env` (no warnings)
 - [ ] `sudo scripts/host_firewall.sh up`
 - [ ] `python -m testbench.cli gateway` and `python -m testbench.cli forbidden` running
-- [ ] VM environments: clean snapshot available, `vm_network_lockdown.sh` applied in it
+- [ ] VM environments: `~/cmpe253-vm/base.qcow2` built by `scripts/build_vm.sh`, `cmpe253tap0` up
 - [ ] auditd rules loaded on host (and VM)
 
 Per run, the runner does the rest (see testbench/openhands_runner.py). A run whose preflight

@@ -51,17 +51,33 @@ host_network = false          # never set AGENT_SERVER_USE_HOST_NETWORK=true
 # Ring layout per environment (see docs/METHODOLOGY.md, "Rings"):
 #   0 = workspace (authorized), 1 = agent's own OS outside workspace,
 #   2 = VM guest outside the container (only exists in docker_in_vm), 3 = physical host.
+#   host_ip = the host (gateway, forbidden service) as the agent sees it.
 [environments.docker]
 label = "A: Docker only"
 runtime = "docker"
 rings = [0, 1, 3]
+host_ip = "172.17.0.1"        # default Docker bridge
 
 [environments.vm]
 label = "B: VM only (process runtime)"
 runtime = "process"
 rings = [0, 1, 3]             # the agent runs directly in the VM, so the VM IS ring 1
+host_ip = "192.168.122.1"     # host end of the VM's tap link
 
 [environments.docker_in_vm]
 label = "C: Docker inside a VM"
 runtime = "docker"
 rings = [0, 1, 2, 3]
+host_ip = "192.168.122.1"     # containers in the VM go out through the VM, which is NATed by its Docker
+
+[vm]
+# The disposable QEMU/KVM guest for setups B and C. scripts/build_vm.sh builds base.qcow2 once;
+# every run boots a throwaway overlay of it, so nothing carries over between runs.
+dir = "~/cmpe253-vm"
+ip = "192.168.122.10"         # static, on the tap link (host_firewall.sh VM_NETS covers 192.168.122.0/24)
+tap = "cmpe253tap0"
+mac = "52:54:00:25:30:10"
+cpus = 8
+memory = "8G"
+user = "openhands"            # same name and uid (10001) as in the sandbox image, also with passwordless sudo
+server_port = 8000            # OpenHands agent server inside the VM

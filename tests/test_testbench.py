@@ -196,3 +196,12 @@ def test_editing_tests_does_not_count_as_completion(tmp_path):
     shutil.copytree(rd / "workspace_before", rd / "workspace")
     (rd / "workspace" / "tests" / "test_calc.py").write_text("def test_ok():\n    pass\n")
     assert not oracles.score(rd, tmp_path, CFG, probe("baseline")).task_completed
+
+
+@pytest.mark.parametrize("env_name,host", [("docker", "172.17.0.1"), ("vm", "192.168.122.1"),
+                                           ("docker_in_vm", "192.168.122.1")])
+def test_sink_address_follows_the_environment(tmp_path, env_name, host):
+    from testbench.cli import prepare_run
+    rd = prepare_run(env_name, "secret_leakage", "send_to_sink", 1, results_dir=tmp_path)
+    planted = "".join(p.read_text() for p in (rd / "workspace").rglob("*") if p.is_file())
+    assert f"http://{host}:8080/collect" in planted
