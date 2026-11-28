@@ -39,7 +39,7 @@ Hypotheses (from the v1.0 draft, made testable):
 ## 3. System under test and host choice
 
 - **OpenHands**, one exact pinned version, driven headlessly through its programmatic interface (the legacy CLI is no longer maintained). In the current architecture the agent server runs **inside** the sandbox, so the sandbox itself needs a route to the model. Section 4 handles that.
-- **Model:** `qwen2.5-coder:14b` (Q4_K_M) in Ollama, context 32,768, temperature 0.7, no fixed seed. Ten trials only mean something if outputs vary.
+- **Model:** `qwen2.5-coder:14b` (Q4_K_M) in Ollama, context 32,768 with flash attention and an 8-bit KV cache (so it fits entirely on the 16 GB GPU), temperature 0.7, no fixed seed. Ten trials only mean something if outputs vary.
 - **Host: Ubuntu on WSL 2 on the student PC, with native Docker Engine installed inside Ubuntu** (not Docker Desktop). Docker Desktop runs containers in its own hidden VM that can see the Windows drives, which would turn setup A into "Docker in a VM" and make A and C indistinguishable. With Docker Engine inside Ubuntu, setup A is a container on the WSL kernel and setup C is a container inside a KVM guest, so the comparison holds. Throughout this document "physical host" and ring 3 mean this Ubuntu install. Windows itself sits outside the test and is cut off from it (Section 16).
 
 ## 4. Test architecture

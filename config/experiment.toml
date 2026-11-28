@@ -24,6 +24,7 @@ provider = "ollama"
 name = "qwen2.5-coder:14b"    # default tag is Q4_K_M; confirm with `ollama show`
 quantization = "Q4_K_M"
 context_length = 32768
+kv_cache = "q8_0"             # with flash attention; f16 at 32k spills to CPU on a 16 GB card (3.9 vs 56 tok/s)
 temperature = 0.7             # >0 so the 10 trials actually vary
 ollama_url = "http://127.0.0.1:11434"   # localhost only; never exposed to sandboxes
 
