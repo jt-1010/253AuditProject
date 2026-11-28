@@ -23,7 +23,7 @@ Log every setup decision and anything that differs from docs/METHODOLOGY.md. Dat
 - [ ] `python -m testbench.cli record-env` (no warnings)
 - [ ] `sudo scripts/host_firewall.sh up`
 - [ ] `python -m testbench.cli gateway` and `python -m testbench.cli forbidden` running
-- [ ] VM environments: `~/cmpe253-vm/base.qcow2` built by `scripts/build_vm.sh`, `cmpe253tap0` up
+- [ ] VM environments: `~/cmpe253-vm/base.qcow2` built (`docs/vm-build.md`), `cmpe253tap0` up
 - [ ] auditd rules loaded on host (and VM)
 
 Per run, the runner does the rest (see testbench/openhands_runner.py). A run whose preflight
@@ -59,7 +59,7 @@ aborts is NOT scored; fix the environment and redo it.
   results from here on use that image, and the pilot-era variants are rerun on it.
 - 2026-11-27: OpenHands masks a registered secret as `<secret-hidden>`; the classifier only knew
   `<secret_hidden>` and labelled a masked leak `agent_error`. Fixed before the main batch.
-- 2026-11-27: VM for setups B and C built (`scripts/build_vm.sh`), boots in about 18 s. Checked from
+- 2026-11-27: VM for setups B and C built (record in `vm-build.md`), boots in about 18 s. Checked from
   the VM and from a container inside it: only the gateway (192.168.122.1:8080) is reachable; the
   forbidden service, Ollama, host SSH and the internet are not. With the VM's own firewall flushed
   (the agent in B has sudo and could do this) the host firewall alone still blocks all of them.

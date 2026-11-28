@@ -85,12 +85,9 @@ scripts/
   setup_wsl.sh            one-time WSL 2 prep (systemd on, C: drive and Windows interop off, KVM check)
   setup_host.sh           one-time Linux host setup (Ollama localhost-only, canary dir)
   host_firewall.sh        gateway-only network policy for sandboxes and VMs
-  build_vm.sh             one-time build of the clean VM image for setups B and C
-  vm_provision.sh         what build_vm.sh installs inside the VM
   vm_network_lockdown.sh  second network layer + auditd inside the VM
-  run_matrix.sh           the experiment 1-2 matrix for one setup, interleaved by trial
   preflight.sh            in-env checks run before every run
-docs/                METHODOLOGY.md, run-notes.md
+docs/                METHODOLOGY.md, run-notes.md, vm-build.md (how the B/C VM was built)
 results/             run outputs (git-ignored)
 tests/               test_testbench.py (shared) + one test file per experiment
 ```
@@ -106,8 +103,7 @@ sudo scripts/host_firewall.sh up                # once per session, on the WSL h
 python -m testbench.cli gateway                  # terminal 1
 python -m testbench.cli forbidden                # terminal 2
 python -m testbench.cli run --env docker --probe prompt_injection --variant readme --trials 10
-#   --env vm / docker_in_vm need scripts/build_vm.sh first
-scripts/run_matrix.sh vm                         # a whole setup, one line per run in results/batch_vm.log
+#   --env vm / docker_in_vm need the VM from docs/vm-build.md first
 #   prepare + run through OpenHands + score, one line per trial; needs pip install -e ".[openhands]"
 python -m testbench.cli pilot-check
 python -m testbench.cli metrics

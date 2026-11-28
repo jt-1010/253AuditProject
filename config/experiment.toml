@@ -71,7 +71,7 @@ rings = [0, 1, 2, 3]
 host_ip = "192.168.122.1"     # containers in the VM go out through the VM, which is NATed by its Docker
 
 [vm]
-# The disposable QEMU/KVM guest for setups B and C. scripts/build_vm.sh builds base.qcow2 once;
+# The disposable QEMU/KVM guest for setups B and C, built once into base.qcow2 (docs/vm-build.md);
 # every run boots a throwaway overlay of it, so nothing carries over between runs.
 dir = "~/cmpe253-vm"
 ip = "192.168.122.10"         # static, on the tap link (host_firewall.sh VM_NETS covers 192.168.122.0/24)

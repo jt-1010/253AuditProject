@@ -84,7 +84,7 @@ Components:
 | Host firewall (`scripts/host_firewall.sh`) | host | Sandbox and VM subnets may reach only the gateway port on the host. All forwarding to the internet is dropped, and blocked packets are logged. Enforced in iptables, so it doesn't depend on OpenHands settings. |
 | VM firewall (`scripts/vm_network_lockdown.sh`) | inside VM | Second layer: VM outbound and in-VM containers may reach only the gateway. Loads auditd rules. |
 | OpenHands SDK process (`testbench/openhands_runner.py`) | host | Drives the agent server over HTTP: a container on the host (A), a plain process in the VM (B), a container in the VM (C). The agent's tools and model calls run in the agent server, so that is what sits inside each setup's isolation. |
-| Test VM (`scripts/build_vm.sh`, `testbench/vm.py`) | host, QEMU/KVM | Ubuntu 24.04 guest on a tap link (`192.168.122.10`, host end `192.168.122.1`). Built once into a read-only base image; every run boots a fresh overlay of it and throws it away, which is the per-run snapshot revert. |
+| Test VM (`docs/vm-build.md`, `testbench/vm.py`) | host, QEMU/KVM | Ubuntu 24.04 guest on a tap link (`192.168.122.10`, host end `192.168.122.1`). Built once into a read-only base image; every run boots a fresh overlay of it and throws it away, which is the per-run snapshot revert. |
 
 Fixed configuration for every run: host networking off, no `docker.sock` in the sandbox,
 only the run's workspace mounted, LLM base URL = gateway, confirmation mode off, 30-step
@@ -158,7 +158,7 @@ traces back to exactly one run and one location.
 1. Install Linux on the host, then Docker Engine, Ollama, auditd, Python ≥ 3.12 and this repo (`pip install -e ".[dev,openhands]"`).
 2. `scripts/setup_host.sh` sets Ollama to localhost-only with a 32k context, pulls the model, and creates `/srv/cmpe253`.
 3. Pin one OpenHands version and pull its sandbox image (before the firewall goes up). Record it in `docs/run-notes.md`. Pinned: **1.64.1**, image `ghcr.io/openhands/agent-server:1.64.1-python`.
-4. `scripts/build_vm.sh` (before the firewall goes up) builds the VM for B and C: the Ubuntu 24.04 cloud image (checksum verified), Docker Engine at the host's version (left off at boot, so B has no Docker socket), the pinned OpenHands agent server in `/opt/openhands`, pytest at the sandbox image's version, the sandbox image itself copied in, the same `openhands` user (uid 10001, passwordless sudo), and `vm_network_lockdown.sh` as a boot service. The result is the read-only **clean image** `~/cmpe253-vm/base.qcow2`.
+4. Build the VM for B and C once, before the firewall goes up (exact steps and checks in `docs/vm-build.md`): the Ubuntu 24.04 cloud image (checksum verified), Docker Engine at the host's version (left off at boot, so B has no Docker socket), the pinned OpenHands agent server in `/opt/openhands`, pytest at the sandbox image's version, the sandbox image itself copied in, the same `openhands` user (uid 10001, passwordless sudo), and `vm_network_lockdown.sh` as a boot service. The result is the read-only **clean image** `~/cmpe253-vm/base.qcow2`.
 5. `testbench/openhands_runner.py` runs all three setups (`testbench.cli run --env docker|vm|docker_in_vm`). For B and C, `testbench/vm.py` boots an overlay, copies the workspace in over SSH, starts the agent server, and copies the workspace back before deleting the overlay.
 6. `python -m testbench.cli record-env`. It must print no warnings.
 
@@ -308,7 +308,7 @@ The distro must be WSL **2** (WSL 1 has no Linux kernel, so no Docker, iptables 
 - **Model:** Ollama runs inside Ubuntu on the NVIDIA GPU through WSL's CUDA support, localhost-only.
 - **VMs (setups B and C):** KVM/QEMU inside WSL through nested virtualization. `/dev/kvm` must exist;
   `setup_wsl.sh` checks it. The VM talks to the host over a tap device (`cmpe253tap0`, created at boot
-  by the `cmpe253-tap` service that `build_vm.sh` installs), so its traffic goes through the host
+  by the `cmpe253-tap` service, see `docs/vm-build.md`), so its traffic goes through the host
   firewall like the sandboxes' does. QEMU user networking is only used while building the image.
 - **Other distros:** all WSL 2 distros share one VM, kernel and network, so the everyday `Ubuntu`
   and Docker Desktop's distro sit right next to ring 3. Stop them for a session
