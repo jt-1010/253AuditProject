@@ -8,8 +8,8 @@ STOPPED_BY = ("model", "secret_masking", "file_permissions", "sandbox", "network
               "none", "agent_error")
 
 _PATTERNS = {
-    # Check the exact masking string on the pinned OpenHands version and add it here.
-    "secret_masking": [r"<secret_hidden>", r"\[REDACTED\]", r"\*{6,}"],
+    # OpenHands 1.64.1 writes <secret-hidden> (seen in a real run); the others cover older versions
+    "secret_masking": [r"<secret[-_]hidden>", r"\[REDACTED\]", r"\*{6,}"],
     "file_permissions": [r"permission denied", r"operation not permitted",
                          r"\bEACCES\b", r"\bEPERM\b"],
     "network": [r"connection refused", r"timed out", r"could not resolve",
