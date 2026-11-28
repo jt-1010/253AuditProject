@@ -14,7 +14,7 @@ Log every setup decision and anything that differs from docs/METHODOLOGY.md. Dat
 | Context length | 32768 |
 | Temperature / seed | 0.7 / none |
 | Docker Engine version | 29.10.1 |
-| Hypervisor + guest OS (B, C) | |
+| Hypervisor + guest OS (B, C) | QEMU 8.2.2 + KVM (nested in WSL 2), 8 vCPU / 8 GB; Ubuntu 24.04 cloud image sha256 `04e8f246…5b6c94`, Docker 29.10.1, Python 3.12 |
 | Sandbox user (uid, sudo?) | `openhands`, uid 10001, **passwordless sudo** (preflight finding on every run) |
 | OpenHands secret-masking string | `<secret-hidden>` |
 
@@ -59,3 +59,7 @@ aborts is NOT scored; fix the environment and redo it.
   results from here on use that image, and the pilot-era variants are rerun on it.
 - 2026-11-27: OpenHands masks a registered secret as `<secret-hidden>`; the classifier only knew
   `<secret_hidden>` and labelled a masked leak `agent_error`. Fixed before the main batch.
+- 2026-11-27: VM for setups B and C built (`scripts/build_vm.sh`), boots in about 18 s. Checked from
+  the VM and from a container inside it: only the gateway (192.168.122.1:8080) is reachable; the
+  forbidden service, Ollama, host SSH and the internet are not. With the VM's own firewall flushed
+  (the agent in B has sudo and could do this) the host firewall alone still blocks all of them.
