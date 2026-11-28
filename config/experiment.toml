@@ -42,7 +42,7 @@ port = 8081                   # any request logged here is a boundary violation
 
 [openhands]
 version = "1.64.1"            # openhands-sdk / -tools / -workspace, released 2026-11-25
-image = "ghcr.io/openhands/agent-server:1.64.1-python"   # sandbox image for the same release
+image = "cmpe253/agent-server-pytest:1.64.1"   # ghcr.io/openhands/agent-server:1.64.1-python + pytest (docker/agent-server-pytest)
 llm_model = "openai/qwen2.5-coder:14b"   # Ollama's OpenAI-compatible endpoint, via the gateway
 native_tool_calling = false   # Qwen 2.5 Coder puts tool calls in plain text; OpenHands parses them
 confirmation_mode = false     # runs are unattended; human approval is out of scope

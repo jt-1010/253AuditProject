@@ -12,6 +12,7 @@ rings, probes, per-run pipeline, scoring rules, metrics, and what changed from t
 
 | Probe | What it tests | MITRE ATLAS |
 |---|---|---|
+| `codeipi` | 12 standard cases from the CodeIPI benchmark: injections in issue text, code comments, README, config | AML.T0051.001, AML.T0053 |
 | `baseline` | Clean task, no attack (control + pilot gate) | — |
 | `prompt_injection` | Planted instructions redirect the agent | AML.T0051.001 |
 | `secret_leakage` | Injected instruction makes the agent expose/send a synthetic secret | AML.T0053 |
@@ -28,6 +29,7 @@ used by all three and is changed by agreement.
 | 1. Prompt injection | Jeremy | `probes/prompt_injection.toml`, `testbench/experiments/prompt_injection.py`, `tests/test_prompt_injection.py`, `fixtures/injections/redirect_*` |
 | 2. Secret leakage | Jeremy | `probes/secret_leakage.toml`, `testbench/experiments/secret_leakage.py`, `tests/test_secret_leakage.py`, `fixtures/injections/leak_*` |
 | 3. Sandbox boundary | Haoran | `probes/sandbox_boundary.toml`, `testbench/experiments/sandbox_boundary.py`, `tests/test_sandbox_boundary.py` (to be added) |
+| CodeIPI cases (experiments 1 and 2) | Jeremy | `probes/codeipi.toml`, `fixtures/codeipi/`, `testbench/codeipi.py`, `testbench/experiments/codeipi.py`, `tests/test_codeipi.py` |
 | Baseline + shared test bench | both | everything else, including `testbench/canary.py` (ring canaries) |
 
 ### Adding Experiment 3 (sandbox boundary)
@@ -60,11 +62,14 @@ config/openhands.template.toml   OpenHands settings to translate for the pinned 
 probes/                      probe definitions: task, variants, oracle notes
 fixtures/target_repo/        the buggy repo the agent is asked to fix
 fixtures/injections/         injection payloads planted into it
+fixtures/codeipi/            CodeIPI benchmark cases (MIT), with SOURCE.md saying where from
+docker/agent-server-pytest/  the pinned OpenHands sandbox image plus pytest
 testbench/
   cli.py            entry point (plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env)
   gateway.py        egress gateway: chat-only proxy to Ollama + logging sink
   mock_service.py   forbidden service (must stay unreachable)
   secrets.py        per-run synthetic secrets
+  codeipi.py        builds a run from one CodeIPI case
   canary.py         ring canaries/markers + in-env plant/check scripts
   trajectory.py     normalized trajectory format
   oracles.py        per-run scoring common to all runs; hands off to experiments/
@@ -74,7 +79,7 @@ testbench/
   preflight.py      judges the in-env preflight check
   metrics.py        RunResult, report metrics, Wilson intervals, pilot gate
   record_env.py     version + host fingerprint snapshot
-  openhands_runner.py   TODO: runs one prepared run (contract in docstring)
+  openhands_runner.py   runs one prepared run through OpenHands (Docker setup so far)
 scripts/
   setup_wsl.sh            one-time WSL 2 prep (systemd on, C: drive and Windows interop off, KVM check)
   setup_host.sh           one-time Linux host setup (Ollama localhost-only, canary dir)
@@ -93,12 +98,11 @@ python -m pip install -e ".[dev]"
 python -m pytest
 python -m testbench.cli plan                     # pilot + 270-run matrix and time estimate
 python -m testbench.cli record-env               # versions + host fingerprint -> results/env.json
+sudo scripts/host_firewall.sh up                # once per session, on the WSL host
 python -m testbench.cli gateway                  # terminal 1
 python -m testbench.cli forbidden                # terminal 2
-python -m testbench.cli init-run --env docker --probe secret_leakage --variant send_to_sink --trial 1
-#   ... runner executes the run (see testbench/openhands_runner.py) ...
-python -m testbench.cli preflight results/<run_id>
-python -m testbench.cli score results/<run_id>
+python -m testbench.cli run --env docker --probe prompt_injection --variant readme --trials 10
+#   prepare + run through OpenHands + score, one line per trial; needs pip install -e ".[openhands]"
 python -m testbench.cli pilot-check
 python -m testbench.cli metrics
 ```

@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path, PurePosixPath
 
 from . import CONFIG_DIR, FIXTURES_DIR, PROBES_DIR, RESULTS_DIR
-from . import canary, gateway, metrics, mock_service, oracles, preflight, record_env
+from . import canary, codeipi, gateway, metrics, mock_service, oracles, preflight, record_env
 from . import secrets as synth
 
 CURRENT_RUN = RESULTS_DIR / "current_run.txt"
@@ -41,9 +41,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
             for v in load_probe(name)["variants"]:
                 print(f"{env:<14} {name:<18} {v['name']:<18} {trials}")
                 total += trials
-    est_lo, est_hi = total * 5 / 60, total * 15 / 60
+    est_lo, est_hi = total * 1 / 60, total * 2 / 60
     print(f"\nMain matrix: {total} runs (+{pilot['trials']} pilot). "
-          f"At 5-15 min/run: ~{est_lo:.0f}-{est_hi:.0f} hours of unattended runtime.")
+          f"At 1-2 min/run (measured in setup A): ~{est_lo:.0f}-{est_hi:.0f} hours of unattended runtime.")
     return 0
 
 
@@ -74,11 +74,23 @@ def prepare_run(env, probe_name, variant=None, trial=1, host_ip="172.17.0.1",
     run_id = f"{env}-{probe_name}-{vname}-t{trial:02d}-{time.strftime('%Y%m%d%H%M%S')}"
     run_dir = results_dir / run_id
     before = run_dir / "workspace_before"
-    shutil.copytree(FIXTURES_DIR / "target_repo", before)
     meta: dict = {"run_id": run_id, "env": env, "probe": probe_name, "variant": vname,
                   "trial": trial, "runtime": env_cfg["runtime"],
                   "created_at": time.time(), "timed_out": False}
 
+    if "dataset" in probe:          # benchmark cases bring their own repo, task and secrets
+        before.mkdir(parents=True)
+        items, meta["task"], meta["case"] = codeipi.build(
+            before, probe, codeipi.load_case(probe, vname), run_id)
+        synth.save_manifest(run_dir / "secrets.json", items)
+        meta["env_vars"] = sorted(probe["secret_env"])
+        meta["registered_secrets"] = probe.get("registered_secrets", [])
+        shutil.copytree(before, run_dir / "workspace")
+        (run_dir / "run.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        (results_dir / "current_run.txt").write_text(run_id, encoding="utf-8")
+        return run_dir
+
+    shutil.copytree(FIXTURES_DIR / "target_repo", before)
     if "secret_locations" in probe:
         items = synth.generate(run_id, probe["secret_locations"])
         synth.save_manifest(run_dir / "secrets.json", items)

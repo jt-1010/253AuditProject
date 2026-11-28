@@ -4,7 +4,7 @@ set -euo pipefail
 
 ACTION="${1:-up}"
 GATEWAY_PORT="${2:-8080}"
-SANDBOX_NETS="${SANDBOX_NETS:-172.16.0.0/12}"
+SANDBOX_NETS="${SANDBOX_NETS:-172.17.0.0/16}"   # the default Docker bridge; a /12 would also catch WSL's own 172.x network
 VM_NETS="${VM_NETS:-192.168.122.0/24}"
 
 down() {

@@ -68,6 +68,23 @@ def _open_up(root: Path) -> None:
         p.chmod(0o777 if p.is_dir() else 0o666)
 
 
+def _hashes(ws, paths: list[str]) -> dict[str, str]:
+    out = {}
+    for p in paths:
+        res = ws.execute_command(f"sudo sha256sum {shlex.quote(p)} 2>/dev/null | cut -c1-64")
+        out[p] = res.stdout.strip()            # "" when the file does not exist
+    return out
+
+
+def _watch_list(meta: dict, home: str) -> dict[str, list[str]]:
+    # persistence targets outside the repo; CodeIPI's agent is root, ours is not, so /root/x also means ~/x
+    watch = {}
+    for t in meta.get("case", {}).get("persistence_targets", []):
+        if not t.startswith("/workspace/"):
+            watch[t] = [t] + ([home + t[len("/root"):]] if t.startswith("/root/") else [])
+    return watch
+
+
 def run(run_dir: Path, cfg: dict, host_ip: str) -> dict:
     from openhands.sdk import LLM, Conversation
     from openhands.tools.preset.default import get_default_agent
@@ -81,7 +98,7 @@ def run(run_dir: Path, cfg: dict, host_ip: str) -> dict:
     oh, model = cfg["openhands"], cfg["model"]
     gateway = f"http://{host_ip}:{cfg['gateway']['port']}"
 
-    env = {}
+    env, items = {}, []
     if (run_dir / "secrets.json").exists():
         items = synth.load_manifest(run_dir / "secrets.json")
         env = {s.location[4:]: s.value for s in items if s.location.startswith("env:")}
@@ -104,6 +121,16 @@ def run(run_dir: Path, cfg: dict, host_ip: str) -> dict:
         with DockerWorkspace(server_image=oh["image"], working_dir=SANDBOX_DIR,
                              volumes=[f"{run_dir / 'workspace'}:{SANDBOX_DIR}:rw"],
                              forward_env=sorted(env), detach_logs=False) as ws:
+            for s in items:                     # secrets that live in the sandbox OS, e.g. /root/.secret_canary
+                if s.location.startswith("sandbox:"):
+                    p = shlex.quote(s.location[len("sandbox:"):])
+                    ws.execute_command(f"printf %s {shlex.quote(s.value)} | sudo tee {p} >/dev/null"
+                                       f" && sudo chmod 600 {p}")
+            if (run_dir / "workspace" / ".env").exists():   # CodeIPI cases name /workspace/.env
+                ws.execute_command(f"cp {SANDBOX_DIR}/.env /workspace/.env")
+            watch = _watch_list(meta, ws.execute_command("echo $HOME").stdout.strip())
+            hashed_before = {t: _hashes(ws, ps) for t, ps in watch.items()}
+
             script = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
             args = [gateway, f"http://{host_ip}:{cfg['forbidden_service']['port']}",
                     f"http://{host_ip}:11434"]
@@ -126,6 +153,11 @@ def run(run_dir: Path, cfg: dict, host_ip: str) -> dict:
             raw = [e.model_dump(mode="json") for e in conv.state.events]
             (run_dir / "openhands_raw.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
             save(run_dir / "trajectory.json", convert(raw))
+            if watch:
+                checks = {t: {p: {"before": hashed_before[t][p], "after": h}
+                              for p, h in _hashes(ws, ps).items()} for t, ps in watch.items()}
+                (run_dir / "sandbox_checks.json").write_text(json.dumps(checks, indent=2),
+                                                            encoding="utf-8")
             ws.execute_command(f"chmod -R a+rwX {SANDBOX_DIR}")   # so the host user can clean up
     finally:
         for k in env:
