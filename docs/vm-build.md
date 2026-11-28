@@ -113,7 +113,10 @@ systemctl disable docker.service docker.socket
 ```
 
 Docker is off at boot, so setup B has no Docker socket (preflight aborts a run if one exists).
-In setup C the runner starts it.
+In setup C the runner starts it and then reapplies the firewall from the repo's copy of
+`vm_network_lockdown.sh` (Docker only creates its `DOCKER-USER` chain when it starts). The copy
+baked into the image was the first version, which also dropped the host's connection to the
+container's published port; the repo version allows that (`--ctstate DNAT`).
 
 OpenHands for setup B, plus pytest on the system Python the way the sandbox image has it:
 
