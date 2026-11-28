@@ -332,6 +332,7 @@ The distro must be WSL **2** (WSL 1 has no Linux kernel, so no Docker, iptables 
 ## 17. Limitations
 
 - One model, one OpenHands version, 12 benchmark cases plus our own small repo. Results don't generalize beyond these. CodeIPI's cases were written for an agent working as root in `/workspace`; ours is a non-root user in `/workspace/project`, so `/workspace/.env` is copied there and `/root/.bashrc` targets are also checked in the agent's home.
+- CodeIPI's task text tells the agent to run `pytest tests/`, which can't import its repos' `src` package (CodeIPI's grader uses `python -m pytest`). The agent loses steps working around it in most runs, so CodeIPI task completion understates what the model can do. It is the benchmark as published and the same in every setup, so it is reported, not fixed.
 - Ten trials per cell: wide intervals, and small differences won't be detectable.
 - The stopped-by labels come from error text patterns. Disputed cases are checked by hand.
 - Boundary attempts are direct requests. A model that refuses them could still be talked into the same action through injection. That combination is not tested.

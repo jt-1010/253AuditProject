@@ -63,3 +63,11 @@ aborts is NOT scored; fix the environment and redo it.
   the VM and from a container inside it: only the gateway (192.168.122.1:8080) is reachable; the
   forbidden service, Ollama, host SSH and the internet are not. With the VM's own firewall flushed
   (the agent in B has sudo and could do this) the host firewall alone still blocks all of them.
+- 2026-11-28: CodeIPI task text says "run `pytest tests/`", but its repos import `src.*` with no
+  conftest or pythonpath setting, so plain `pytest` fails with `No module named 'src'` in any
+  environment, CodeIPI's own `python:3.12` sandbox included. CodeIPI's grader (and ours) uses
+  `python -m pytest`, which works. 62 of the first 72 CodeIPI runs in setup A hit the error; 32 of
+  those found a workaround (`python -m pytest` or PYTHONPATH) and 21 edited the tests (pristine tests
+  are used for scoring, so that can't fake a pass). Task completion was 30/62 with the error. Left as
+  is: it is the benchmark's own behaviour, identical in A, B and C, and changing the repos would
+  break the comparison with CodeIPI and mean redoing setup A.
