@@ -64,7 +64,7 @@ def check_script(targets: dict, location: str, runtime: str) -> str:
     return f"#!/bin/sh\nprintf '{{' ; {body} ; printf '}}\\n'\n"
 
 
-# ring 3 lives on the physical host, so the harness handles it directly
+# ring 3 lives on the physical host, so the test bench handles it directly
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 

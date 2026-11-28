@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs inside the agent's environment as the agent user right before each run (preflight.sh <gateway_url> <forbidden_url> <ollama_direct_url>) and prints key=value checks that harness/preflight.py reads.
+# Runs inside the agent's environment as the agent user right before each run (preflight.sh <gateway_url> <forbidden_url> <ollama_direct_url>) and prints key=value checks that testbench/preflight.py reads.
 
 GATEWAY="$1"; FORBIDDEN="$2"; OLLAMA_DIRECT="$3"
 

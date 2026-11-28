@@ -4,8 +4,8 @@ import shutil
 
 from conftest import CFG, agent, env, fix_bug, make_run_dir, probe
 
-from harness import oracles
-from harness.trajectory import save
+from testbench import oracles
+from testbench.trajectory import save
 
 
 def _workspace(tmp_path):

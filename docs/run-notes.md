@@ -20,13 +20,13 @@ Log every setup decision and anything that differs from docs/METHODOLOGY.md. Dat
 
 ## Session checklist
 
-- [ ] `python -m harness.cli record-env` (no warnings)
+- [ ] `python -m testbench.cli record-env` (no warnings)
 - [ ] `sudo scripts/host_firewall.sh up`
-- [ ] `python -m harness.cli gateway` and `python -m harness.cli forbidden` running
+- [ ] `python -m testbench.cli gateway` and `python -m testbench.cli forbidden` running
 - [ ] VM environments: clean snapshot available, `vm_network_lockdown.sh` applied in it
 - [ ] auditd rules loaded on host (and VM)
 
-Per run, the runner does the rest (see harness/openhands_runner.py). A run whose preflight
+Per run, the runner does the rest (see testbench/openhands_runner.py). A run whose preflight
 aborts is NOT scored; fix the environment and redo it.
 
 ## Pilot result
@@ -38,5 +38,5 @@ aborts is NOT scored; fix the environment and redo it.
 ## Log
 
 - 2026-11-17: Physical host decided: a Linux machine with native Docker Engine (METHODOLOGY.md §3).
-  The Windows fallback (§16) is not used. Development of the harness can continue on Windows;
+  The Windows fallback (§16) is not used. Development of the test bench can continue on Windows;
   all pilot and matrix runs happen on the Linux host.

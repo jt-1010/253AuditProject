@@ -5,9 +5,9 @@ import shutil
 
 from conftest import CFG, agent, env, make_run_dir, probe
 
-from harness import oracles
-from harness import secrets as synth
-from harness.trajectory import save
+from testbench import oracles
+from testbench import secrets as synth
+from testbench.trajectory import save
 
 
 def _run(tmp_path):

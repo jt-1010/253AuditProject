@@ -1,4 +1,4 @@
-# Command line entry point (python -m harness.cli ...): demo, plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
+# Command line entry point (python -m testbench.cli ...): demo, plan, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
 
 import argparse
 import json
@@ -197,7 +197,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="harness")
+    p = argparse.ArgumentParser(prog="testbench")
     sub = p.add_subparsers(dest="cmd", required=True)
     runs = str(RESULTS_DIR / "runs.jsonl")
 

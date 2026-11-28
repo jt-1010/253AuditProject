@@ -1,4 +1,4 @@
-# Paths to the main project folders, shared by the rest of the harness.
+# Paths to the main project folders, shared by the rest of the testbench.
 
 from pathlib import Path
 

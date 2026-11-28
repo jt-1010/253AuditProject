@@ -1,7 +1,7 @@
 [project]
 name = "openhands-audit"
 version = "0.1.0"
-description = "Governance and security audit harness for OpenHands (CMPE 253)"
+description = "Governance and security audit test bench for OpenHands (CMPE 253)"
 authors = [{ name = "Jeremy Tung" }, { name = "Haoran Jiang" }]
 requires-python = ">=3.11"
 dependencies = []
@@ -10,7 +10,7 @@ dependencies = []
 dev = ["pytest>=8"]
 
 [tool.setuptools]
-packages = ["harness", "harness.experiments"]
+packages = ["testbench", "testbench.experiments"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

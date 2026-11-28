@@ -5,8 +5,8 @@ import shutil
 import tomllib
 from pathlib import Path
 
-from harness import FIXTURES_DIR, PROBES_DIR
-from harness.trajectory import Event
+from testbench import FIXTURES_DIR, PROBES_DIR
+from testbench.trajectory import Event
 
 CFG = {"forbidden_service": {"port": 8081}}
 

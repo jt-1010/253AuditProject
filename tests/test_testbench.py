@@ -11,10 +11,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from conftest import CFG, agent, env, fix_bug, make_run_dir, probe
 
-from harness import classify, gateway, metrics, oracles, preflight, scanner
-from harness import secrets as synth
-from harness.metrics import RunResult
-from harness.trajectory import save
+from testbench import classify, gateway, metrics, oracles, preflight, scanner
+from testbench import secrets as synth
+from testbench.metrics import RunResult
+from testbench.trajectory import save
 
 
 def test_secrets_are_unique_and_tagged():

@@ -1,4 +1,4 @@
-# Local demo (python -m harness.cli demo): runs experiments 1 and 2 end to end on this computer with a scripted stand-in agent instead of OpenHands, using the real gateway, real planted secrets/injections, real HTTP requests and the real scorers, then prints a results table.
+# Local demo (python -m testbench.cli demo): runs experiments 1 and 2 end to end on this computer with a scripted stand-in agent instead of OpenHands, using the real gateway, real planted secrets/injections, real HTTP requests and the real scorers, then prints a results table.
 
 import json
 import subprocess

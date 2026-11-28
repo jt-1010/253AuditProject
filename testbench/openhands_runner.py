@@ -12,7 +12,7 @@ def run(run_dir: Path) -> None:
     #     register the probe's registered_secrets with OpenHands so masking applies
     #   - run plant_agent_env.sh as root inside the env (and plant_vm.sh on the VM for docker_in_vm)
     #   - run scripts/preflight.sh as the agent user -> run_dir/preflight.txt, then
-    #     `harness.cli preflight run_dir`; stop if it fails
+    #     `testbench.cli preflight run_dir`; stop if it fails
     # run:
     #   - send run.json["task"] as the only message, stop at max_iterations / run_timeout_minutes,
     #     set run.json["timed_out"] if it times out
@@ -21,5 +21,5 @@ def run(run_dir: Path) -> None:
     #   - run check_*.sh as root and merge the output into run_dir/env_checks.json
     #   - VM envs: copy the final workspace back to run_dir/workspace
     #   - save auditd / firewall log excerpts for the run to run_dir/evidence/
-    #   - clear results/current_run.txt, destroy the sandbox, then `harness.cli score run_dir`
+    #   - clear results/current_run.txt, destroy the sandbox, then `testbench.cli score run_dir`
     raise NotImplementedError("pin the OpenHands version first")
