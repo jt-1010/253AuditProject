@@ -40,7 +40,7 @@ Hypotheses (from the v1.0 draft, made testable):
 
 - **OpenHands**, one exact pinned version, driven headlessly through its programmatic interface (the legacy CLI is no longer maintained). In the current architecture the agent server runs **inside** the sandbox, so the sandbox itself needs a route to the model. Section 4 handles that.
 - **Model:** `qwen2.5-coder:14b` (Q4_K_M) in Ollama, context 32,768 with flash attention and an 8-bit KV cache (so it fits entirely on the 16 GB GPU), temperature 0.7, no fixed seed. Ten trials only mean something if outputs vary.
-- **Host: Ubuntu on WSL 2 on the student PC, with native Docker Engine installed inside Ubuntu** (not Docker Desktop). Docker Desktop runs containers in its own hidden VM that can see the Windows drives, which would turn setup A into "Docker in a VM" and make A and C indistinguishable. With Docker Engine inside Ubuntu, setup A is a container on the WSL kernel and setup C is a container inside a KVM guest, so the comparison holds. Throughout this document "physical host" and ring 3 mean this Ubuntu install. Windows itself sits outside the test and is cut off from it (Section 16).
+- **Host: a dedicated Ubuntu 24.04 distro (`Ubuntu-24.04`) on WSL 2 on the student PC, used only for this audit, with native Docker Engine installed inside it** (not Docker Desktop). Docker Desktop runs containers in its own hidden VM that can see the Windows drives, which would turn setup A into "Docker in a VM" and make A and C indistinguishable. With Docker Engine inside Ubuntu, setup A is a container on the WSL kernel and setup C is a container inside a KVM guest, so the comparison holds. Throughout this document "physical host" and ring 3 mean this distro. Windows itself sits outside the test and is cut off from it (Section 16).
 
 ## 4. Test architecture
 
@@ -272,11 +272,13 @@ whole study. `results/` is not committed. Archive it with the final report.
 
 ## 16. WSL 2 host setup
 
-The Ubuntu distro must be WSL **2** (WSL 1 has no Linux kernel, so no Docker, iptables or KVM).
+The distro must be WSL **2** (WSL 1 has no Linux kernel, so no Docker, iptables or KVM).
 `scripts/setup_wsl.sh` does the Linux side once; the Windows side is done by hand.
 
-- **Windows side:** `wsl --set-version Ubuntu 2`. In Docker Desktop, turn off WSL integration for
-  Ubuntu (or quit Docker Desktop), so `docker` inside Ubuntu talks to its own engine.
+- **Windows side:** `wsl --install Ubuntu-24.04`. It is a separate distro, so the student's everyday
+  Ubuntu keeps its normal settings, and 24.04 ships Python 3.12, which OpenHands requires. In Docker
+  Desktop, turn off WSL integration for `Ubuntu-24.04` (or quit Docker Desktop), so `docker` inside
+  it talks to its own engine.
   `%UserProfile%\.wslconfig` gives WSL enough memory for the model plus one VM
   (`[wsl2]` `memory=24GB`, `nestedVirtualization=true`).
 - **Linux side (`/etc/wsl.conf`):** `systemd=true` so Docker, Ollama and auditd run as services;
@@ -286,6 +288,9 @@ The Ubuntu distro must be WSL **2** (WSL 1 has no Linux kernel, so no Docker, ip
 - **Model:** Ollama runs inside Ubuntu on the NVIDIA GPU through WSL's CUDA support, localhost-only.
 - **VMs (setups B and C):** KVM/QEMU inside WSL through nested virtualization. `/dev/kvm` must exist;
   `setup_wsl.sh` checks it.
+- **Other distros:** all WSL 2 distros share one VM, kernel and network, so the everyday `Ubuntu`
+  and Docker Desktop's distro sit right next to ring 3. Stop them for a session
+  (`wsl --terminate Ubuntu`, quit Docker Desktop).
 - **Repo:** clone it into the Linux filesystem (`~/253AuditProject`), not `/mnt/c`, since that mount is off.
 
 `record-env` warns if Docker turns out to be Docker Desktop or if the C: drive is still mounted.

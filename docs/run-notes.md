@@ -42,3 +42,6 @@ aborts is NOT scored; fix the environment and redo it.
   all pilot and matrix runs happen on the Linux host.
 - 2026-11-27: Host changed to Ubuntu on WSL 2 on the student PC (METHODOLOGY.md §3, §16), with
   Docker Engine inside Ubuntu instead of Docker Desktop. Ubuntu was on WSL 1 and has to be converted first.
+- 2026-11-27: Switched to a dedicated `Ubuntu-24.04` distro: OpenHands 1.64.1 needs Python 3.12 and
+  22.04 only has 3.11. The everyday Ubuntu was put back as it was. Qwen runs with flash attention and
+  a q8_0 KV cache: 100% GPU, ~50 tok/s (f16 KV spilled to CPU at ~4 tok/s).
