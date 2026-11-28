@@ -8,6 +8,8 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# the pinned system under test; needs Python 3.12+, so it is only installed on the WSL host
+openhands = ["openhands-sdk==1.64.1", "openhands-tools==1.64.1", "openhands-workspace==1.64.1"]
 
 [tool.setuptools]
 packages = ["testbench", "testbench.experiments"]
