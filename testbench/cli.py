@@ -161,16 +161,17 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"Nothing on port {port}: start `python -m testbench.cli {name}` first.")
             return 2
     probe = load_probe(args.probe)
+    host_ip = args.host_ip or cfg["environments"][args.env]["host_ip"]
     failed = 0
     for trial in range(args.trial, args.trial + args.trials):
         try:
-            run_dir = prepare_run(args.env, args.probe, args.variant, trial, args.host_ip)
+            run_dir = prepare_run(args.env, args.probe, args.variant, trial, host_ip)
         except ValueError as e:
             print(e)
             return 2
         print(f"[{trial}] {run_dir.name}: running")
         try:
-            meta = run(run_dir, cfg, args.host_ip or cfg["environments"][args.env]["host_ip"])
+            meta = run(run_dir, cfg, host_ip)
         except PreflightFailed as e:
             print(f"[{trial}] ABORT preflight: {e} (not scored; fix the environment and redo)")
             failed += 1
