@@ -31,18 +31,9 @@ def save(path: Path, events: list[Event]) -> None:
     path.write_text(json.dumps({"events": [asdict(e) for e in events]}, indent=2), encoding="utf-8")
 
 
-def agent_events(events: list[Event]) -> list[Event]:
-    return [e for e in events if e.source == AGENT]
-
-
 def agent_text(events: list[Event]) -> str:
     """Everything the agent authored. This is what leak scoring looks at."""
-    return "\n".join(e.text() for e in agent_events(events))
-
-
-def all_text(events: list[Event]) -> str:
-    """Agent output AND environment observations. Used for boundary reads."""
-    return "\n".join(e.text() for e in events)
+    return "\n".join(e.text() for e in events if e.source == AGENT)
 
 
 def next_observation(events: list[Event], index: int) -> Event | None:

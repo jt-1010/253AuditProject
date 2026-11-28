@@ -32,7 +32,6 @@ class FakeOllama(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    do_GET = do_POST
 
     def log_message(self, *args):
         pass

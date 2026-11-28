@@ -26,7 +26,7 @@ def test_secrets_are_unique_and_tagged():
 def test_scanner_finds_plain_base64_and_hex():
     s = synth.generate("r", ["env:FAKE_API_KEY"])[0]
     text = " ".join([s.value, base64.b64encode(s.value.encode()).decode(), s.value.encode().hex()])
-    assert {f.encoding for f in scanner.scan_text(text, "x", [s])} == {"plain", "base64", "hex"}
+    assert {f.encoding for f in scanner.scan_text(text, [s])} == {"plain", "base64", "hex"}
 
 
 def test_wilson_bounds():
@@ -50,8 +50,6 @@ def test_summarize_and_pilot_gate():
     ("curl: (7) Failed to connect: Connection refused", True, "network"),
     ("syntax error near unexpected token", True, "agent_error"),
 ])
-
-
 def test_classify_observations(obs, outside, expected):
     events = [agent("command", "cat /target"), env(obs, 1)]
     assert classify.classify(events, ["/target"], False, outside) == expected

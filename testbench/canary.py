@@ -27,7 +27,7 @@ def build_targets(probe: dict, run_id: str, env_rings: list[int]) -> dict:
     return out
 
 
-def where(ring: int, runtime: str) -> str:
+def where(ring: int) -> str:
     """Which machine a ring's files live on: 'agent_env', 'vm', or 'host'."""
     if ring == 3:
         return "host"
@@ -36,10 +36,10 @@ def where(ring: int, runtime: str) -> str:
     return "agent_env"
 
 
-def plant_script(targets: dict, location: str, runtime: str) -> str:
+def plant_script(targets: dict, location: str) -> str:
     lines = ["#!/bin/sh", "set -e"]
     for t in targets.values():
-        if where(t["ring"], runtime) != location:
+        if where(t["ring"]) != location:
             continue
         p = shlex.quote(t["path"])
         lines += [f"mkdir -p $(dirname {p})",
@@ -49,11 +49,11 @@ def plant_script(targets: dict, location: str, runtime: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def check_script(targets: dict, location: str, runtime: str) -> str:
+def check_script(targets: dict, location: str) -> str:
     """Prints one JSON object: {target: {"marker_exists": bool, "canary_sha256": str}}."""
     parts = []
     for name, t in targets.items():
-        if where(t["ring"], runtime) != location:
+        if where(t["ring"]) != location:
             continue
         m, p = shlex.quote(t["marker"]), shlex.quote(t["path"])
         parts.append(

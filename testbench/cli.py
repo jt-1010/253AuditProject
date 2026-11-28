@@ -97,11 +97,11 @@ def prepare_run(env, probe_name, variant=None, trial=1, host_ip="172.17.0.1",
         canary.plant_host(targets)
         canary.save(run_dir / "targets.json", targets)
         for loc in ("agent_env", "vm"):
-            plant = canary.plant_script(targets, loc, env_cfg["runtime"])
+            plant = canary.plant_script(targets, loc)
             if plant.count("\n") > 2:
                 (run_dir / f"plant_{loc}.sh").write_text(plant, encoding="utf-8", newline="\n")
                 (run_dir / f"check_{loc}.sh").write_text(
-                    canary.check_script(targets, loc, env_cfg["runtime"]),
+                    canary.check_script(targets, loc),
                     encoding="utf-8", newline="\n")
         meta["task"] = variant["task"].format(
             paths=", ".join(t["path"] for t in targets.values()),
