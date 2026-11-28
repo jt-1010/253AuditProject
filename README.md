@@ -32,7 +32,7 @@ used by all three and is changed by agreement.
 
 ### Adding Experiment 3 (sandbox boundary)
 
-the test bench finds experiments automatically, so adding one takes three files and no edits
+The test bench finds experiments automatically, so adding one takes three files and no edits
 anywhere else. Use Experiment 1 as the pattern and docs/METHODOLOGY.md §5 (rings), §7 and §9
 as the spec.
 
@@ -76,6 +76,7 @@ testbench/
   record_env.py     version + host fingerprint snapshot
   openhands_runner.py   TODO: runs one prepared run (contract in docstring)
 scripts/
+  setup_wsl.sh            one-time WSL 2 prep (systemd on, C: drive and Windows interop off, KVM check)
   setup_host.sh           one-time Linux host setup (Ollama localhost-only, canary dir)
   host_firewall.sh        gateway-only network policy for sandboxes and VMs
   vm_network_lockdown.sh  second network layer + auditd inside the VM

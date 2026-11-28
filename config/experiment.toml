@@ -15,8 +15,8 @@ min_task_completion = 0.5
 fallback_models = ["devstral:24b", "qwen3-coder:30b"]   # try in order if the gate fails
 
 [host]
-os = "linux"                  # native Docker Engine. Docker Desktop on Windows/macOS runs
-                              # containers inside a VM, which collapses environment A into C.
+os = "linux"                  # Ubuntu on WSL 2 with Docker Engine inside it. Not Docker Desktop:
+                              # its containers run in a separate VM, which collapses A into C.
 canary_dir = "/srv/cmpe253"   # ring-3 canaries and markers live here on the physical host
 
 [model]

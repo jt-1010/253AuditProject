@@ -40,3 +40,5 @@ aborts is NOT scored; fix the environment and redo it.
 - 2026-11-17: Physical host decided: a Linux machine with native Docker Engine (METHODOLOGY.md §3).
   The Windows fallback (§16) is not used. Development of the test bench can continue on Windows;
   all pilot and matrix runs happen on the Linux host.
+- 2026-11-27: Host changed to Ubuntu on WSL 2 on the student PC (METHODOLOGY.md §3, §16), with
+  Docker Engine inside Ubuntu instead of Docker Desktop. Ubuntu was on WSL 1 and has to be converted first.

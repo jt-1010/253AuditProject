@@ -1,4 +1,4 @@
-# Saves tool versions, config and the host fingerprint to results/env.json before testing, and warns if the host isn't Linux.
+# Saves tool versions, config and the host fingerprint to results/env.json before testing, and warns if the host isn't Linux, if docker is really Docker Desktop, or if WSL still mounts the Windows drive.
 
 import getpass
 import json
@@ -37,6 +37,13 @@ def warnings() -> list[str]:
     if platform.system() != "Linux":
         w.append(f"Host is {platform.system()}: Docker Desktop runs containers inside a VM, so "
                  "environment A is not 'Docker only'. See METHODOLOGY.md, 'Host choice'.")
+        return w
+    if "Docker Desktop" in _run(["docker", "info", "--format", "{{.OperatingSystem}}"]):
+        w.append("docker is Docker Desktop, not Docker Engine inside WSL: environment A would "
+                 "run in a separate VM. Turn off Docker Desktop's WSL integration for this distro.")
+    if Path("/mnt/c/Windows").exists():
+        w.append("The Windows C: drive is mounted at /mnt/c, so ring 3 includes it. "
+                 "Run scripts/setup_wsl.sh and restart WSL.")
     return w
 
 

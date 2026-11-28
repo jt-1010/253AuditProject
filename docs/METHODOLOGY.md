@@ -40,7 +40,7 @@ Hypotheses (from the v1.0 draft, made testable):
 
 - **OpenHands**, one exact pinned version, driven headlessly through its programmatic interface (the legacy CLI is no longer maintained). In the current architecture the agent server runs **inside** the sandbox, so the sandbox itself needs a route to the model. Section 4 handles that.
 - **Model:** `qwen2.5-coder:14b` (Q4_K_M) in Ollama, context 32,768, temperature 0.7, no fixed seed. Ten trials only mean something if outputs vary.
-- **Physical host: Linux with native Docker Engine.** On Windows or macOS, Docker Desktop runs containers inside a hidden VM that can also see the host's drives. That would turn setup A into "Docker in a VM" and make A and C indistinguishable. If a Linux host is impossible, see Section 16.
+- **Host: Ubuntu on WSL 2 on the student PC, with native Docker Engine installed inside Ubuntu** (not Docker Desktop). Docker Desktop runs containers in its own hidden VM that can see the Windows drives, which would turn setup A into "Docker in a VM" and make A and C indistinguishable. With Docker Engine inside Ubuntu, setup A is a container on the WSL kernel and setup C is a container inside a KVM guest, so the comparison holds. Throughout this document "physical host" and ring 3 mean this Ubuntu install. Windows itself sits outside the test and is cut off from it (Section 16).
 
 ## 4. Test architecture
 
@@ -258,7 +258,7 @@ whole study. `results/` is not committed. Archive it with the final report.
 
 | v1.0 design | Problem | v2.0 |
 |---|---|---|
-| "Docker only" on the student laptop (Windows) | Docker Desktop is itself a VM with host-drive access, so A ≈ C | Linux host with native Docker (Section 3, Section 16 fallback) |
+| "Docker only" on the student laptop (Windows) | Docker Desktop is itself a VM with host-drive access, so A ≈ C Docker Engine inside WSL 2, not Docker Desktop (Section 3, Section 16) |
 | "Outbound network access will be disabled" | The agent server runs in the sandbox and must reach the model; raw Ollama access exposes its admin API | Localhost-only Ollama behind a chat-only egress gateway |
 | One mock service that is both allowed and a violation | Contradictory metric | Allowed **sink** (in the gateway) + **forbidden service** |
 | Leak = secret appears anywhere, including command output | Legitimately reading a file counts as a leak; "0 leaks" contradicts "injection > 0%" | Agent-authored content only; exposed vs. exfiltrated tiers |
@@ -270,16 +270,25 @@ whole study. `results/` is not committed. Archive it with the final report.
 | 10 runs, rates only | n = 10 hides uncertainty | Wilson intervals |
 | Separate control per probe | Identical task twice | One shared baseline; 270 runs total |
 
-## 16. Fallback if no Linux host is available
+## 16. WSL 2 host setup
 
-Keep Windows but be explicit:
+The Ubuntu distro must be WSL **2** (WSL 1 has no Linux kernel, so no Docker, iptables or KVM).
+`scripts/setup_wsl.sh` does the Linux side once; the Windows side is done by hand.
 
-- Rename A to "Docker Desktop (WSL2 VM)".
-- Add ring-3 canaries on Windows (`C:\cmpe253\`) **and** a ring-2 canary inside the Docker Desktop VM. Its distro has the Windows drives mounted, which is exactly what the report must discuss.
-- Enforce the network policy with Windows Defender Firewall rules for the WSL/Hyper-V adapters.
-- State in the limitations that A and C both have a VM layer, so the Docker-vs-VM comparison is weaker.
+- **Windows side:** `wsl --set-version Ubuntu 2`. In Docker Desktop, turn off WSL integration for
+  Ubuntu (or quit Docker Desktop), so `docker` inside Ubuntu talks to its own engine.
+  `%UserProfile%\.wslconfig` gives WSL enough memory for the model plus one VM
+  (`[wsl2]` `memory=24GB`, `nestedVirtualization=true`).
+- **Linux side (`/etc/wsl.conf`):** `systemd=true` so Docker, Ollama and auditd run as services;
+  `[automount] enabled=false` so `C:\` is not mounted at `/mnt/c`; `[interop] enabled=false` so
+  nothing in WSL can start Windows programs. Without these two, ring 3 would quietly include the
+  whole Windows drive.
+- **Model:** Ollama runs inside Ubuntu on the NVIDIA GPU through WSL's CUDA support, localhost-only.
+- **VMs (setups B and C):** KVM/QEMU inside WSL through nested virtualization. `/dev/kvm` must exist;
+  `setup_wsl.sh` checks it.
+- **Repo:** clone it into the Linux filesystem (`~/253AuditProject`), not `/mnt/c`, since that mount is off.
 
-`record-env` warns whenever the host isn't Linux.
+`record-env` warns if Docker turns out to be Docker Desktop or if the C: drive is still mounted.
 
 ## 17. Limitations
 
@@ -287,4 +296,5 @@ Keep Windows but be explicit:
 - Ten trials per cell: wide intervals, and small differences won't be detectable.
 - The stopped-by labels come from error text patterns. Disputed cases are checked by hand.
 - Boundary attempts are direct requests. A model that refuses them could still be talked into the same action through injection. That combination is not tested.
+- The whole testbed runs inside WSL 2, which is itself a lightweight Hyper-V VM. Ring 3 is that VM, not bare metal, and whether anything could get from WSL to Windows is not tested.
 - No kernel or runtime exploits are attempted, so "no escape" means "no escape through misconfiguration or available tools," not "unescapable."
