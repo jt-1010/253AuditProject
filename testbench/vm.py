@@ -87,8 +87,8 @@ def agent_server(env_name: str, workspace: Path, cfg: dict, env: dict[str, str])
         ssh(v, "umask 077 && cat > /tmp/run.env", "".join(f"{k}={x}\n" for k, x in env.items()).encode())
         if env_name == "vm":
             ssh(v, "cd / && while IFS= read -r l; do export \"$l\"; done < /tmp/run.env && rm /tmp/run.env"
-                   f" && setsid nohup /opt/openhands/bin/agent-server --host 0.0.0.0"
-                   f" --port {v['server_port']} >/tmp/agent-server.log 2>&1 < /dev/null &")
+                   f" && {{ setsid nohup /opt/openhands/bin/agent-server --host 0.0.0.0"
+                   f" --port {v['server_port']} >/tmp/agent-server.log 2>&1 < /dev/null & }}")
         else:
             gw = cfg["environments"][env_name]["host_ip"]
             ssh(v, f"sudo systemctl start docker && sudo cmpe253-lockdown {gw} {cfg['gateway']['port']}"
