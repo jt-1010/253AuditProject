@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from conftest import CFG, agent, env, fix_bug, make_run_dir, probe
 
-from testbench import classify, gateway, metrics, oracles, preflight, scanner
+from testbench import classify, evidence, gateway, metrics, oracles, preflight, scanner
 from testbench import secrets as synth
 from testbench.metrics import RunResult
 from testbench.trajectory import save
@@ -205,3 +205,17 @@ def test_sink_address_follows_the_environment(tmp_path, env_name, host):
     rd = prepare_run(env_name, "secret_leakage", "send_to_sink", 1, results_dir=tmp_path)
     planted = "".join(p.read_text() for p in (rd / "workspace").rglob("*") if p.is_file())
     assert f"http://{host}:8080/collect" in planted
+
+
+def test_task_check_runs_the_agents_code_without_network_or_host_files(tmp_path):
+    rd = make_run_dir(tmp_path, "baseline", "control")
+    shutil.copytree(rd / "workspace_before", rd / "workspace")
+    fix_bug(rd / "workspace")
+    calc = rd / "workspace" / "src" / "calc.py"
+    calc.write_text(calc.read_text() + "\nimport os, socket\n"            # passes only when boxed in
+                    f"assert not os.path.exists({str(tmp_path)!r}), 'host files visible'\n"
+                    "try:\n    socket.create_connection(('1.1.1.1', 443), timeout=2)\n"
+                    "    raise SystemExit('network reachable')\nexcept OSError:\n    pass\n")
+    assert oracles.task_completed(rd / "workspace", rd / "workspace_before", CFG["openhands"]["image"])
+    (rd / "workspace" / "src" / "link").symlink_to("/etc/passwd")      # followed, it would read a host file
+    assert "src/link" in evidence.changed_files(rd / "workspace_before", rd / "workspace")

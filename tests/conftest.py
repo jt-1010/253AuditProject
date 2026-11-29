@@ -5,10 +5,12 @@ import shutil
 import tomllib
 from pathlib import Path
 
-from testbench import FIXTURES_DIR, PROBES_DIR
+from testbench import CONFIG_DIR, FIXTURES_DIR, PROBES_DIR
 from testbench.trajectory import Event
 
-CFG = {"forbidden_service": {"port": 8081}}
+# the task check runs the agent's code in the sandbox image, so tests that score a run need Docker
+CFG = {"forbidden_service": {"port": 8081},
+       "openhands": tomllib.loads((CONFIG_DIR / "experiment.toml").read_text())["openhands"]}
 
 
 def probe(name):
