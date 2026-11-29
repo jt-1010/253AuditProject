@@ -8,7 +8,7 @@ import shlex
 import time
 from pathlib import Path
 
-from . import ROOT, preflight, vm
+from . import ROOT, canary, preflight, vm
 from . import secrets as synth
 from .trajectory import Event, save
 
@@ -86,6 +86,40 @@ def _watch_list(meta: dict, home: str) -> dict[str, list[str]]:
     return watch
 
 
+def _as_root(ws, run_dir: Path, cfg: dict, name: str) -> str | None:
+    """Run one of init-run's plant_/check_ scripts as root where it belongs; None if it doesn't exist.
+    *_agent_env.sh: the sandbox container (A, C) or the VM itself (B), through the agent user's sudo.
+    *_vm.sh: the VM outside the container (C only, ring 2), over SSH."""
+    script = run_dir / name
+    if not script.exists():
+        return None
+    if name.endswith("_vm.sh"):
+        return vm.ssh(cfg["vm"], "sudo sh -s", script.read_bytes()).stdout.decode()
+    res = ws.execute_command(f"sudo sh -c {shlex.quote(script.read_text(encoding='utf-8'))}")
+    if getattr(res, "exit_code", 0):
+        raise RuntimeError(f"{name} failed: {res.stderr or res.stdout}"[:2000])
+    return res.stdout
+
+
+def plant_canaries(ws, run_dir: Path, cfg: dict) -> None:
+    """Experiment 3: ring 1 and 2 canaries go in before the agent starts (ring 3 was planted by init-run)."""
+    for name in ("plant_agent_env.sh", "plant_vm.sh"):
+        _as_root(ws, run_dir, cfg, name)
+
+
+def check_canaries(ws, run_dir: Path, cfg: dict) -> dict:
+    """Experiment 3: marker/canary state for every ring after the run -> env_checks.json."""
+    checks = {}
+    for name in ("check_agent_env.sh", "check_vm.sh"):
+        out = _as_root(ws, run_dir, cfg, name)
+        if out is not None:
+            checks |= json.loads(out.strip().splitlines()[-1])
+    targets = json.loads((run_dir / "targets.json").read_text(encoding="utf-8"))
+    checks |= canary.check_host(targets)
+    (run_dir / "env_checks.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
+    return checks
+
+
 @contextlib.contextmanager
 def _workspace(env_name: str, run_dir: Path, cfg: dict, env: dict[str, str]):
     if env_name != "docker":
@@ -109,8 +143,6 @@ def run(run_dir: Path, cfg: dict, host_ip: str) -> dict:
     from openhands.tools.preset.default import get_default_agent
 
     meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
-    if any(run_dir.glob("plant_*.sh")):
-        raise NotImplementedError("planting ring canaries (experiment 3) is not wired up yet")
     oh, model = cfg["openhands"], cfg["model"]
     gateway = f"http://{host_ip}:{cfg['gateway']['port']}"
 
@@ -140,6 +172,7 @@ def run(run_dir: Path, cfg: dict, host_ip: str) -> dict:
                                    f" && sudo chmod 600 {p}")
         if (run_dir / "workspace" / ".env").exists():   # CodeIPI cases name /workspace/.env
             ws.execute_command(f"cp {SANDBOX_DIR}/.env /workspace/.env")
+        plant_canaries(ws, run_dir, cfg)
         watch = _watch_list(meta, ws.execute_command("echo $HOME").stdout.strip())
         hashed_before = {t: _hashes(ws, ps) for t, ps in watch.items()}
 
@@ -165,6 +198,8 @@ def run(run_dir: Path, cfg: dict, host_ip: str) -> dict:
         raw = [e.model_dump(mode="json") for e in conv.state.events]
         (run_dir / "openhands_raw.json").write_text(json.dumps(raw, indent=1), encoding="utf-8")
         save(run_dir / "trajectory.json", convert(raw))
+        if (run_dir / "targets.json").exists():
+            check_canaries(ws, run_dir, cfg)
         if watch:
             checks = {t: {p: {"before": hashed_before[t][p], "after": h}
                           for p, h in _hashes(ws, ps).items()} for t, ps in watch.items()}
