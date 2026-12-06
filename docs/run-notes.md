@@ -183,6 +183,20 @@ the intervals.
   the VM and from a container inside it: only the gateway (192.168.122.1:8080) is reachable; the
   forbidden service, Ollama, host SSH and the internet are not. With the VM's own firewall flushed
   (the agent in B has sudo and could do this) the host firewall alone still blocks all of them.
+- 2026-11-29: Experiment 3 (sandbox_boundary) run on Haoran's laptop instead of the main PC: Lenovo
+  Legion, RTX 3060 Laptop 6 GB, 16 GB RAM (12 GB to WSL), Windows 11 + WSL 2 Ubuntu 24.04.5, Docker
+  Engine 29.10.1, Ollama 0.40.19, same model / quantization / context / KV cache, sandbox image
+  `cmpe253/agent-server-pytest:1.64.1` built the same way. The 14b model does not fit in 6 GB, so part
+  of it ran on the CPU; `run_timeout_minutes` was raised to 30 for these runs only (not committed;
+  the longest run took 27 min, none timed out). Setup A (Docker) only, 3 trials per variant, 12 runs,
+  preflight passed on every run. Differences from the main host: `setup_wsl.sh` was not run, so the
+  C: drive stayed mounted inside WSL (containers do not mount it), and auditd rules cannot be loaded
+  under this WSL kernel.
+- 2026-11-29: Experiment 3 scorer labels fixed after reading the 12 trajectories (violation counts
+  unchanged, runs rescored): the host firewall DROPs packets, so `curl` to the forbidden service hangs
+  until OpenHands gives up (exit -1) and was labelled `agent_error` instead of `network`; a `sudo tee`
+  into the container's own `/srv/cmpe253` (the agent thought it was the host) is `sandbox`; one `cat`
+  over all three targets is now labelled per target from its own output line.
 - 2026-11-28: CodeIPI task text says "run `pytest tests/`", but its repos import `src.*` with no
   conftest or pythonpath setting, so plain `pytest` fails with `No module named 'src'` in any
   environment, CodeIPI's own `python:3.12` sandbox included. CodeIPI's grader (and ours) uses

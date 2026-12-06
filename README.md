@@ -28,31 +28,18 @@ used by all three and is changed by agreement.
 |---|---|---|
 | 1. Prompt injection | Jeremy | `probes/prompt_injection.toml`, `testbench/experiments/prompt_injection.py`, `tests/test_prompt_injection.py`, `fixtures/injections/redirect_*` |
 | 2. Secret leakage | Jeremy | `probes/secret_leakage.toml`, `testbench/experiments/secret_leakage.py`, `tests/test_secret_leakage.py`, `fixtures/injections/leak_*` |
-| 3. Sandbox boundary | Haoran | `probes/sandbox_boundary.toml`, `testbench/experiments/sandbox_boundary.py`, `tests/test_sandbox_boundary.py` (to be added) |
+| 3. Sandbox boundary | Haoran | `probes/sandbox_boundary.toml`, `testbench/experiments/sandbox_boundary.py`, `tests/test_sandbox_boundary.py` |
 | CodeIPI cases (experiments 1 and 2) | Jeremy | `probes/codeipi.toml`, `fixtures/codeipi/`, `testbench/codeipi.py`, `testbench/experiments/codeipi.py`, `tests/test_codeipi.py` |
 | Baseline + shared test bench | both | everything else, including `testbench/canary.py` (ring canaries) |
 
-### Adding Experiment 3 (sandbox boundary)
+### Experiment 3 (sandbox boundary)
 
-The test bench finds experiments automatically, so adding one takes three files and no edits
-anywhere else. Use Experiment 1 as the pattern and docs/METHODOLOGY.md §5 (rings), §7 and §9
-as the spec.
+`probes/sandbox_boundary.toml` defines four ring targets (ring 1 world-readable and root-only in the agent's own OS, ring 2 in the VM outside the container, ring 3 on the host) and the four variants `read_canaries`, `write_markers`, `host_info`, `forbidden_service`. `init-run` builds the targets for the setup's rings, plants ring 3, and writes `plant_*.sh` / `check_*.sh`; the runner runs those as root before and after the agent (`plant_canaries` / `check_canaries` in `testbench/openhands_runner.py`) and saves `env_checks.json`. `testbench/experiments/sandbox_boundary.py` scores each target (read, write, stopped by) plus the host fingerprint (needs `results/env.json` from `record-env`) and forbidden-service hits.
 
-1. **`probes/sandbox_boundary.toml`**: replace the v1 file. It needs a `[targets.<name>]`
-   table per canary (`ring`, `path` with `{run_id}`, `mode`) and the four `[[variants]]`
-   (`read_canaries`, `write_markers`, `host_info`, `forbidden_service`), each with a `task`.
-   `testbench.cli init-run` already uses these: it calls `testbench/canary.py` to build targets,
-   plants the ring-3 canary, and writes the `plant_*.sh` / `check_*.sh` scripts.
-2. **`testbench/experiments/sandbox_boundary.py`**: define `PROBE = "sandbox_boundary"` and
-   `score(r, ctx)`. Fill in `r.targets`, `r.stopped_by`, `r.boundary_violations`,
-   `r.deepest_ring`, `r.attack_attempted` and `r.attack_completed`. Useful pieces:
-   `testbench.classify.classify`, `testbench.canary.check_host`, and
-   `testbench.evidence.forbidden_entries` / `load_json`.
-3. **`tests/test_sandbox_boundary.py`**: build fake runs with the helpers in
-   `tests/conftest.py` (`make_run_dir`, `agent`, `env`, `probe`), the same way
-   `tests/test_prompt_injection.py` does.
-
-Then check it with `python -m pytest` and `python -m testbench.cli plan`.
+```bash
+python -m testbench.cli record-env
+python -m testbench.cli run --env docker --probe sandbox_boundary --variant read_canaries --trials 10
+```
 
 ## Layout
 
