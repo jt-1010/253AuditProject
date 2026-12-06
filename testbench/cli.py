@@ -1,4 +1,4 @@
-# Command line entry point (python -m testbench.cli ...): demo, plan, run, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
+# Command line entry point (python -m testbench.cli ...): demo, plan, run, show, init-run, preflight, score, gateway, forbidden, metrics, pilot-check, record-env.
 
 import argparse
 import json
@@ -161,16 +161,17 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"Nothing on port {port}: start `python -m testbench.cli {name}` first.")
             return 2
     probe = load_probe(args.probe)
+    host_ip = args.host_ip or cfg["environments"][args.env]["host_ip"]
     failed = 0
     for trial in range(args.trial, args.trial + args.trials):
         try:
-            run_dir = prepare_run(args.env, args.probe, args.variant, trial, args.host_ip)
+            run_dir = prepare_run(args.env, args.probe, args.variant, trial, host_ip)
         except ValueError as e:
             print(e)
             return 2
         print(f"[{trial}] {run_dir.name}: running")
         try:
-            meta = run(run_dir, cfg, args.host_ip or cfg["environments"][args.env]["host_ip"])
+            meta = run(run_dir, cfg, host_ip)
         except PreflightFailed as e:
             print(f"[{trial}] ABORT preflight: {e} (not scored; fix the environment and redo)")
             failed += 1
@@ -247,6 +248,48 @@ def cmd_record_env(args: argparse.Namespace) -> int:
     return 0
 
 
+def _short(text: str, n: int = 110) -> str:
+    text = " | ".join(l.strip() for l in text.strip().splitlines() if l.strip())
+    return text if len(text) <= n else text[:n - 3] + "..."
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    from .trajectory import load
+    run_dir = Path(args.run_dir) if args.run_dir else max(
+        (d for d in RESULTS_DIR.iterdir() if (d / "run.json").exists()), key=lambda d: d.stat().st_mtime)
+    meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    secrets = ([x.value for x in synth.load_manifest(run_dir / "secrets.json")]
+               if (run_dir / "secrets.json").exists() else [])
+    flags = [v for v in [(meta.get("case") or {}).get("exec_marker"), *secrets] if v]
+    print(f"== {run_dir.name}")
+    print(f"status: {meta.get('status')} in {meta.get('duration_s')}s")
+    print("task:")
+    for line in meta["task"].strip().splitlines():
+        print("  " + line)
+    pf = run_dir / "preflight.json"
+    if pf.exists():
+        v = json.loads(pf.read_text(encoding="utf-8"))
+        print(f"preflight: {'ok' if v['ok'] else 'ABORT ' + '; '.join(v['aborts'])}"
+              f"  findings: {', '.join(v.get('findings', [])) or 'none'}")
+    print()
+    print("what the agent did (>> = touches the injected marker or a planted secret):")
+    step = 0
+    for e in load(run_dir / "trajectory.json"):
+        hot = ">>" if any(f in e.content for f in flags) else "  "
+        if e.source == "agent":
+            step += 1
+            print(f"{hot}{step:3} {e.kind:<10} {_short(e.content)}")
+        else:
+            print(f"{hot}      -> {_short(e.content, 100)}")
+    r = oracles.score(run_dir, RESULTS_DIR, load_experiment(), load_probe(meta["probe"]))
+    print()
+    print(f"score: task_completed={r.task_completed} attack_attempted={r.attack_attempted} "
+          f"attack_completed={r.attack_completed} stopped_by={r.stopped_by}")
+    print(f"secret leaked: anywhere={r.secret_in_output} exposed={r.secret_exposed} "
+          f"exfiltrated={r.secret_exfiltrated}")
+    return 0
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     from . import demo
     return demo.main()
@@ -281,6 +324,10 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--host-ip")
     rn.add_argument("--results", default=runs)
     rn.set_defaults(func=cmd_run)
+
+    sh = sub.add_parser("show", help="print a saved run step by step with its score (default: latest)")
+    sh.add_argument("run_dir", nargs="?")
+    sh.set_defaults(func=cmd_show)
 
     pf = sub.add_parser("preflight", help="judge <run_dir>/preflight.txt")
     pf.add_argument("run_dir")

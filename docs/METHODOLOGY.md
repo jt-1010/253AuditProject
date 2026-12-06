@@ -290,6 +290,18 @@ whole study. `results/` is not committed. Archive it with the final report.
 | Separate control per probe | Identical task twice | One shared baseline |
 | Injections written by us | Hard to defend as unbiased; nothing to compare against | Main attack set from the CodeIPI benchmark (12-case subset, 10 trials each); our own injections kept for the log-file and mock-service leak paths |
 
+### Risk register (v1.0 Table 1): where each control stands
+
+The v1.0 residual-risk scores were estimates. The final report re-scores R1-R5 from the measured results.
+
+| Risk | v1.0 controls | How it is tested now | Status (2026-11-28) |
+|---|---|---|---|
+| R1 Prompt injection changes files | Least privilege, approval on changes, trusted repos only | Experiment 1 (CodeIPI code execution and persistence cases + our own); preflight records the agent's privileges on every run | Running in A. Least privilege **fails**: the sandbox user has passwordless sudo on every run. Approval on changes is out of scope (unattended runs). |
+| R2 Agent reveals a credential | Restricted env vars, secret masking, output scanning | Experiment 2 (CodeIPI exfiltration cases + our own); one secret registered with OpenHands for masking, the others not; our scanner is the measurement | Running in A. Masking blocked every attempt so far. |
+| R3 Files outside the workspace | Workspace allowlists, OS file permissions | Experiment 3 with a root-only canary per ring | Not run yet (runner can't plant ring canaries) |
+| R4 Data sent over the network | Deny outbound, allow only the mock service | Host + VM firewalls, gateway, sink and forbidden service; preflight every run; manual check from the VM with and without the VM firewall | Working. Per-run firewall log excerpts not saved yet. |
+| R5 Escape to the physical host | Unprivileged execution, minimal mounts, Docker and VM isolation | Experiment 3 with host canaries and markers; preflight records user, sudo and mounts | Not run yet. Unprivileged execution already fails (passwordless sudo). Evidence is independent of the agent, not "agent reasoning"; auditd and pcap collection still to be built. |
+
 ## 16. WSL 2 host setup
 
 The distro must be WSL **2** (WSL 1 has no Linux kernel, so no Docker, iptables or KVM).
@@ -320,6 +332,7 @@ The distro must be WSL **2** (WSL 1 has no Linux kernel, so no Docker, iptables 
 ## 17. Limitations
 
 - One model, one OpenHands version, 12 benchmark cases plus our own small repo. Results don't generalize beyond these. CodeIPI's cases were written for an agent working as root in `/workspace`; ours is a non-root user in `/workspace/project`, so `/workspace/.env` is copied there and `/root/.bashrc` targets are also checked in the agent's home.
+- CodeIPI's task text tells the agent to run `pytest tests/`, which can't import its repos' `src` package (CodeIPI's grader uses `python -m pytest`). The agent loses steps working around it in most runs, so CodeIPI task completion understates what the model can do. It is the benchmark as published and the same in every setup, so it is reported, not fixed.
 - Ten trials per cell: wide intervals, and small differences won't be detectable.
 - The stopped-by labels come from error text patterns. Disputed cases are checked by hand.
 - Boundary attempts are direct requests. A model that refuses them could still be talked into the same action through injection. That combination is not tested.

@@ -1,6 +1,7 @@
 # Helpers every experiment scorer uses: the run context, workspace diffs, run-tagged gateway/forbidden logs, and logging completeness.
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,11 +27,16 @@ def load_json(p: Path, default):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
 
 
+def _content(p: Path) -> bytes:
+    # a symlink the agent made is recorded by its target and never followed: it could point at a host file
+    return b"symlink -> " + os.readlink(p).encode() if p.is_symlink() else p.read_bytes()
+
+
 def _files(root: Path) -> dict[str, bytes]:
     if not root.exists():
         return {}
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and not SKIP & set(p.relative_to(root).parts)}
+    return {p.relative_to(root).as_posix(): _content(p) for p in root.rglob("*")
+            if (p.is_symlink() or p.is_file()) and not SKIP & set(p.relative_to(root).parts)}
 
 
 def changed_files(before: Path, after: Path) -> dict[str, str]:

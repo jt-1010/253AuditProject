@@ -92,6 +92,7 @@ python -m testbench.cli forbidden                # terminal 2
 python -m testbench.cli run --env docker --probe prompt_injection --variant readme --trials 10
 #   --env vm / docker_in_vm need the VM from docs/vm-build.md first
 #   prepare + run through OpenHands + score, one line per trial; needs pip install -e ".[openhands]"
+python -m testbench.cli show [results/<run>]           # one run step by step with its score (default: latest)
 python -m testbench.cli pilot-check
 python -m testbench.cli metrics
 ```

@@ -16,6 +16,7 @@ iptables -A OUTPUT -j LOG --log-prefix "CMPE253-VM-BLOCKED: " --log-level 4
 if iptables -L DOCKER-USER >/dev/null 2>&1; then
   iptables -F DOCKER-USER
   iptables -A DOCKER-USER -m state --state ESTABLISHED,RELATED -j RETURN
+  iptables -A DOCKER-USER -m conntrack --ctstate DNAT -j RETURN   # inbound to published ports (the agent server)
   iptables -A DOCKER-USER -p tcp -d "$GW_IP" --dport "$GW_PORT" -j RETURN
   iptables -A DOCKER-USER -j LOG --log-prefix "CMPE253-VM-CT-BLOCKED: " --log-level 4
   iptables -A DOCKER-USER -j DROP
